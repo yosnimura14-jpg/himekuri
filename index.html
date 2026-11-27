@@ -498,7 +498,7 @@ updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
 (function() {
   const BIN_ID = "6b0981921b390e1b559b73fd";
   const MASTER_KEY = "$2a$10$0zi.bTGQbfiyMWYfK1CdNumD4QdtzN10FP8dxiAztB1r9ILH4kykq";
-  const BIN_URL = "https://jsonbin.io" + BIN_ID;
+  const BIN_URL = "https://api.jsonbin.io/v3/b/" + BIN_ID;
 
 
   const badge = document.createElement("div");
