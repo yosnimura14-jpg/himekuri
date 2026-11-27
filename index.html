@@ -494,7 +494,7 @@ function searchCity() {
 }
 
 updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
-/* ▼ 登録不要・自動発行式 クラウド同期システム（kvdb.io版） ▼ */
+/* ▼ 登録不要・自動発行式 クラウド同期システム（JSONBlob版） ▼ */
 (function() {
   const badge = document.createElement("div");
   badge.id = "syncBadge";
@@ -504,16 +504,15 @@ updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
   function setStatus(msg) { badge.textContent = msg; }
 
   const SYNC_KEYS = ["todos", "g_rules", "g_custom", "f_msg", "f_msg_days", "shop_list", "w_city", "f_photo"];
-  let isApplyingRemote = false, lastCloudJson = "", pushTimer = null, kvUrl = "";
+  let isApplyingRemote = false, lastCloudJson = "", pushTimer = null, blobUrl = "";
 
-  // URLパラメータ(?sync=xxx)または端末保存からバケットIDを取得
   const urlParams = new URLSearchParams(window.location.search);
-  let bucketId = urlParams.get("sync") || localStorage.getItem("kv_bucket_id") || "";
+  let blobId = urlParams.get("sync") || localStorage.getItem("jb_blob_id") || "";
 
   function setupSyncUrl(id) {
-    bucketId = id;
-    localStorage.setItem("kv_bucket_id", id);
-    kvUrl = "https://kvdb.io" + id + "/himekuri_data";
+    blobId = id;
+    localStorage.setItem("jb_blob_id", id);
+    blobUrl = "https://jsonblob.com" + id;
     const shareUrl = location.origin + location.pathname + "?sync=" + id;
     if (urlParams.get("sync") !== id) {
       history.replaceState(null, "", "?sync=" + id);
@@ -538,13 +537,17 @@ updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
   }
 
   function pushAllToCloud() {
-    if (isApplyingRemote || !kvUrl) return;
+    if (isApplyingRemote || !blobUrl) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(function() {
       setStatus("🔵 送信中...");
       const payload = collectLocalData();
       lastCloudJson = JSON.stringify(payload);
-      fetch(kvUrl, { method: "POST", body: JSON.stringify(payload) })
+      fetch(blobUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(payload)
+      })
         .then(function(res) {
           if (!res.ok) throw new Error("HTTP " + res.status);
           setStatus("🟢 同期OK（タップで共有URL）");
@@ -565,10 +568,9 @@ updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
   };
 
   function pullFromCloud() {
-    if (!kvUrl) return;
-    fetch(kvUrl + "?t=" + Date.now())
+    if (!blobUrl) return;
+    fetch(blobUrl + "?t=" + Date.now(), { headers: { "Accept": "application/json" } })
       .then(function(res) {
-        if (res.status === 404) { pushAllToCloud(); return null; }
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       })
@@ -593,26 +595,27 @@ updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
       .catch(function(err) { setStatus("🔴 受信エラー: " + err.message); });
   }
 
-   function startSync() {
-    if (bucketId && /^[a-zA-Z0-9_-]{8,40}$/.test(bucketId)) {
-      setupSyncUrl(bucketId);
+  function startSync() {
+    if (blobId && /^[0-9a-f-]{20,40}$/i.test(blobId)) {
+      setupSyncUrl(blobId);
       pullFromCloud();
       setInterval(pullFromCloud, 4000);
     } else {
-      localStorage.removeItem("kv_bucket_id");
+      localStorage.removeItem("jb_blob_id");
       history.replaceState(null, "", location.pathname);
       setStatus("🟡 専用箱を作成中...");
-      fetch("https://kvdb.io", {
+      fetch("https://jsonblob.com", {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "email=himekuri@example.com"
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(collectLocalData())
       })
-        .then(function(r) { return r.text(); })
-        .then(function(newId) {
-          const cleanId = newId.trim();
-          if (!/^[a-zA-Z0-9_-]{8,40}$/.test(cleanId)) throw new Error(cleanId || "発行失敗");
-          setupSyncUrl(cleanId);
-          pushAllToCloud();
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const loc = res.headers.get("Location") || res.headers.get("X-jsonblob") || "";
+          const newId = loc.split("/").pop().trim();
+          if (!newId) throw new Error("ID取得失敗");
+          setupSyncUrl(newId);
+          setStatus("🟢 同期OK（タップで共有URL）");
           setInterval(pullFromCloud, 4000);
         })
         .catch(function(err) { setStatus("🔴 箱作成エラー: " + err.message); });
