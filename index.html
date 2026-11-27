@@ -791,8 +791,7 @@ render = function() {
 };
 renderEditShopList();
 
-</script>
-<!-- ▼ JSONBin.io リアルタイム自動同期システム（完全版） ▼ -->
+<!-- ▼ Firebase 確実同期システム（CORS回避・JSONP/XHRハイブリッド版） ▼ -->
 <script>
 (function() {
   const badge = document.createElement("div");
@@ -803,15 +802,12 @@ renderEditShopList();
 
   function setStatus(msg) { badge.textContent = msg; }
 
-  const BIN_URL = "https://jsonbin.io";
-  const MASTER_KEY = "$2a$10$0zi.bTGQbfiyMWYfK1CdNumD4QdtzN10FP8dxiAztB1r9ILH4kykq";
+  const DB_URL = "https://firebasedatabase.app";
   const SYNC_KEYS = ["todos", "g_rules", "g_custom", "f_msg", "f_msg_days", "shop_list", "w_city", "f_photo"];
-
   let isApplyingRemote = false;
   let lastCloudJson = "";
   let pushTimer = null;
 
-  // ローカルの全同期対象データをまとめてオブジェクト化
   function collectLocalData() {
     const obj = { updatedAt: Date.now() };
     SYNC_KEYS.forEach(function(k) {
@@ -827,7 +823,7 @@ renderEditShopList();
     return obj;
   }
 
-  // クラウドへまとめて送信（PUT）
+  // XMLHttpRequest を使って確実に送信
   function pushAllToCloud() {
     if (isApplyingRemote) return;
     clearTimeout(pushTimer);
@@ -835,23 +831,23 @@ renderEditShopList();
       setStatus("🔵 送信中...");
       const payload = collectLocalData();
       lastCloudJson = JSON.stringify(payload);
-      fetch(BIN_URL, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Master-Key": MASTER_KEY
-        },
-        body: JSON.stringify(payload)
-      }).then(function(res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        setStatus("🟢 同期OK");
-      }).catch(function(err) {
-        setStatus("🔴 送信エラー: " + err.message);
-      });
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", DB_URL, true);
+      xhr.setRequestHeader("Content-Type", "text/plain;charset=UTF-8");
+      xhr.onload = function() {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          setStatus("🟢 同期OK");
+        } else {
+          setStatus("🔴 送信エラー(" + xhr.status + ")");
+        }
+      };
+      xhr.onerror = function() {
+        setStatus("🔴 送信通信エラー");
+      };
+      xhr.send(JSON.stringify(payload));
     }, 300);
   }
 
-  // 保存処理に自動送信をフック
   const origSetItem = Storage.prototype.setItem;
   Storage.prototype.setItem = function(k, v) {
     origSetItem.call(this, k, v);
@@ -863,64 +859,83 @@ renderEditShopList();
     if (!isApplyingRemote && SYNC_KEYS.indexOf(k) !== -1) pushAllToCloud();
   };
 
-  // クラウドから最新データを受信（GET）
+  // JSONP（scriptタグ）を使ってブラウザの制限を回避して受信
   function pullFromCloud() {
-    fetch(BIN_URL + "/latest?t=" + Date.now(), {
-      method: "GET",
-      headers: {
-        "X-Master-Key": MASTER_KEY
+    const cbName = "fb_cb_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+    const script = document.createElement("script");
+    let finished = false;
+
+    const timer = setTimeout(function() {
+      if (finished) return;
+      finished = true;
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+      setStatus("🔴 接続タイムアウト");
+    }, 8000);
+
+    window[cbName] = function(data) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+
+      if (!data) {
+        pushAllToCloud();
+        return;
       }
-    })
-      .then(function(res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then(function(json) {
-        const data = json && json.record ? json.record : null;
-        if (!data || data.init === true && Object.keys(data).length === 1) {
-          // 初回接続時：今この端末に入っているデータをクラウドへ初期アップロード
-          pushAllToCloud();
-          return;
-        }
+      if (data.error) {
+        setStatus("🔴 権限エラー: " + data.error);
+        return;
+      }
 
-        const currentJson = JSON.stringify(data);
-        if (currentJson === lastCloudJson) {
-          setStatus("🟢 同期OK");
-          return;
-        }
-        lastCloudJson = currentJson;
+      const currentJson = JSON.stringify(data);
+      if (currentJson === lastCloudJson) {
+        setStatus("🟢 同期OK");
+        return;
+      }
+      lastCloudJson = currentJson;
 
-        isApplyingRemote = true;
-        try {
-          SYNC_KEYS.forEach(function(k) {
-            if (Object.prototype.hasOwnProperty.call(data, k) && data[k] !== null && data[k] !== undefined) {
-              const strVal = (k === "f_photo" && typeof data[k] === "string") ? data[k] : JSON.stringify(data[k]);
-              origSetItem.call(localStorage, k, strVal);
-            } else {
-              origRemoveItem.call(localStorage, k);
-            }
-          });
-          if (typeof updatePhotoPreview === "function") updatePhotoPreview();
-          if (typeof loadMsgEditor === "function" && document.getElementById("rightPane") && document.getElementById("rightPane").classList.contains("editing")) {
-            loadMsgEditor();
+      isApplyingRemote = true;
+      try {
+        SYNC_KEYS.forEach(function(k) {
+          if (Object.prototype.hasOwnProperty.call(data, k) && data[k] !== null && data[k] !== undefined) {
+            const strVal = (k === "f_photo" && typeof data[k] === "string") ? data[k] : JSON.stringify(data[k]);
+            origSetItem.call(localStorage, k, strVal);
+          } else {
+            origRemoveItem.call(localStorage, k);
           }
-          if (typeof render === "function") render();
-          if (typeof loadWeather === "function") loadWeather();
-          setStatus("🟢 同期OK");
-        } finally {
-          isApplyingRemote = false;
+        });
+        if (typeof updatePhotoPreview === "function") updatePhotoPreview();
+        if (typeof loadMsgEditor === "function" && document.getElementById("rightPane") && document.getElementById("rightPane").classList.contains("editing")) {
+          loadMsgEditor();
         }
-      })
-      .catch(function(err) {
-        setStatus("🔴 受信エラー: " + err.message);
-      });
+        if (typeof render === "function") render();
+        if (typeof loadWeather === "function") loadWeather();
+        setStatus("🟢 同期OK");
+      } finally {
+        isApplyingRemote = false;
+      }
+    };
+
+    script.onerror = function() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+      setStatus("🔴 サーバー接続不可");
+    };
+
+    script.src = DB_URL + "?callback=" + cbName + "&t=" + Date.now();
+    document.body.appendChild(script);
   }
 
-  // 初回取得＆4秒ごとに自動チェック
   pullFromCloud();
   setInterval(pullFromCloud, 4000);
 })();
 </script>
+
 
 
 </body>
