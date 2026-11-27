@@ -594,14 +594,15 @@ updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
   }
 
   function startSync() {
-    if (bucketId) {
+    if (bucketId && !bucketId.includes("email")) {
       setupSyncUrl(bucketId);
       pullFromCloud();
       setInterval(pullFromCloud, 4000);
     } else {
+      localStorage.removeItem("kv_bucket_id");
       setStatus("🟡 専用箱を作成中...");
-      fetch("https://kvdb.io", { method: "POST", body: "" })
-        .then(function(r) { return r.text(); })
+      fetch("https://kvdb.io", { method: "POST", body: "email=himekuri@example.com" })       
+       .then(function(r) { return r.text(); })
         .then(function(newId) {
           const cleanId = newId.trim();
           if (!cleanId || cleanId.includes("<")) throw new Error("発行失敗");
