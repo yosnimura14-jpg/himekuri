@@ -494,35 +494,21 @@ function searchCity() {
 }
 
 updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
-/* ▼ 登録不要・自動発行式 クラウド同期システム（JSONBlob版） ▼ */
+/* ▼ JSONBin.io 確実同期システム ▼ */
 (function() {
+  const BIN_ID = "6b0981921b390e1b559b73fd";
+  const MASTER_KEY = "$2a$10$0zi.bTGQbfiyMWYfK1CdNumD4QdtzN10FP8dxiAztB1r9ILH4kykq";
+  const BIN_URL = "https://jsonbin.io" + BIN_ID;
+
   const badge = document.createElement("div");
   badge.id = "syncBadge";
-  badge.style.cssText = "position:fixed; bottom:6px; right:10px; background:rgba(0,0,0,0.75); color:#fff; font-size:12px; padding:4px 10px; border-radius:6px; z-index:9999; cursor:pointer;";
-  badge.textContent = "🟡 同期準備中...";
+  badge.style.cssText = "position:fixed; bottom:6px; right:10px; background:rgba(0,0,0,0.75); color:#fff; font-size:12px; padding:4px 10px; border-radius:6px; z-index:9999;";
+  badge.textContent = "🟡 同期接続中...";
   document.body.appendChild(badge);
   function setStatus(msg) { badge.textContent = msg; }
 
   const SYNC_KEYS = ["todos", "g_rules", "g_custom", "f_msg", "f_msg_days", "shop_list", "w_city", "f_photo"];
-  let isApplyingRemote = false, lastCloudJson = "", pushTimer = null, blobUrl = "";
-
-  const urlParams = new URLSearchParams(window.location.search);
-  let blobId = urlParams.get("sync") || localStorage.getItem("jb_blob_id") || "";
-
-  function setupSyncUrl(id) {
-    blobId = id;
-    localStorage.setItem("jb_blob_id", id);
-    blobUrl = "https://jsonblob.com" + id;
-    const shareUrl = location.origin + location.pathname + "?sync=" + id;
-    if (urlParams.get("sync") !== id) {
-      history.replaceState(null, "", "?sync=" + id);
-    }
-    badge.title = "タップで共有URLをコピー";
-    badge.onclick = function() {
-      navigator.clipboard && navigator.clipboard.writeText(shareUrl);
-      alert("他端末（iPad・スマホ）で開く専用URLです：\n\n" + shareUrl + "\n\n（コピーしました）");
-    };
-  }
+  let isApplyingRemote = false, lastCloudJson = "", pushTimer = null;
 
   function collectLocalData() {
     const obj = { updatedAt: Date.now() };
@@ -537,20 +523,23 @@ updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
   }
 
   function pushAllToCloud() {
-    if (isApplyingRemote || !blobUrl) return;
+    if (isApplyingRemote) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(function() {
       setStatus("🔵 送信中...");
       const payload = collectLocalData();
       lastCloudJson = JSON.stringify(payload);
-      fetch(blobUrl, {
+      fetch(BIN_URL, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Master-Key": MASTER_KEY
+        },
         body: JSON.stringify(payload)
       })
         .then(function(res) {
           if (!res.ok) throw new Error("HTTP " + res.status);
-          setStatus("🟢 同期OK（タップで共有URL）");
+          setStatus("🟢 同期OK");
         })
         .catch(function(err) { setStatus("🔴 送信エラー: " + err.message); });
     }, 300);
@@ -568,16 +557,18 @@ updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
   };
 
   function pullFromCloud() {
-    if (!blobUrl) return;
-    fetch(blobUrl + "?t=" + Date.now(), { headers: { "Accept": "application/json" } })
+    fetch(BIN_URL + "/latest", {
+      headers: { "X-Master-Key": MASTER_KEY }
+    })
       .then(function(res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       })
-      .then(function(data) {
-        if (!data) return;
+      .then(function(json) {
+        const data = json && json.record;
+        if (!data || Object.keys(data).length === 0) { pushAllToCloud(); return; }
         const currentJson = JSON.stringify(data);
-        if (currentJson === lastCloudJson) { setStatus("🟢 同期OK（タップで共有URL）"); return; }
+        if (currentJson === lastCloudJson) { setStatus("🟢 同期OK"); return; }
         lastCloudJson = currentJson;
         isApplyingRemote = true;
         try {
@@ -589,40 +580,16 @@ updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
           });
           updatePhotoPreview();
           if (document.getElementById("rightPane").classList.contains("editing")) loadMsgEditor();
-          render(); loadWeather(); setStatus("🟢 同期OK（タップで共有URL）");
+          render(); loadWeather(); setStatus("🟢 同期OK");
         } finally { isApplyingRemote = false; }
       })
       .catch(function(err) { setStatus("🔴 受信エラー: " + err.message); });
   }
 
-  function startSync() {
-    if (blobId && /^[0-9a-f-]{20,40}$/i.test(blobId)) {
-      setupSyncUrl(blobId);
-      pullFromCloud();
-      setInterval(pullFromCloud, 4000);
-    } else {
-      localStorage.removeItem("jb_blob_id");
-      history.replaceState(null, "", location.pathname);
-      setStatus("🟡 専用箱を作成中...");
-      fetch("https://jsonblob.com", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify(collectLocalData())
-      })
-        .then(function(res) {
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const loc = res.headers.get("Location") || res.headers.get("X-jsonblob") || "";
-          const newId = loc.split("/").pop().trim();
-          if (!newId) throw new Error("ID取得失敗");
-          setupSyncUrl(newId);
-          setStatus("🟢 同期OK（タップで共有URL）");
-          setInterval(pullFromCloud, 4000);
-        })
-        .catch(function(err) { setStatus("🔴 箱作成エラー: " + err.message); });
-    }
-  }
-  startSync();
+  pullFromCloud();
+  setInterval(pullFromCloud, 4000);
 })();
+
 
 </script>
 </body>
