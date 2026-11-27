@@ -553,10 +553,7 @@ updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
   };
 
   function pullFromCloud() {
-    fetch(BIN_URL + "/latest?t=" + Date.now(), {
-      method: "GET",
-      headers: { "X-Master-Key": MASTER_KEY }
-    })
+    fetch(BIN_URL + "/latest?t=" + Date.now())
       .then(function(res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
