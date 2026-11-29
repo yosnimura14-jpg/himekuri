@@ -472,17 +472,6 @@ function handlePhoto(arg) {
   reader.readAsDataURL(file);
 }
 function clearPhoto() { try { localStorage.removeItem("f_photo"); } catch (e) {} const inp = document.getElementById("photoFileInput"); if (inp) inp.value = ""; updatePhotoPreview(); render(); }
-
-function searchCity() {
-  const q = document.getElementById("cityInput").value.trim(); if (!q) return;
-  fetch("https://open-meteo.com" + encodeURIComponent(q) + "&count=1&language=ja&format=json")
-    .then(r => r.json()).then(d => {
-      if (d.results && d.results[0]) {
-        setStore("w_city", { name: d.results[0].name, lat: d.results[0].latitude, lon: d.results[0].longitude });
-        loadWeather(); alert("地域を「" + d.results[0].name + "」に変更しました");
-      } else { alert("地域が見つかりませんでした"); }
-    });
-}
 function loadWeather() {
   var city = getStore("w_city", { name: "群馬県玉村町", lat: 36.30, lon: 139.11 });
   var lat = (city && Number(city.lat)) || 36.30;
@@ -511,6 +500,18 @@ function loadWeather() {
     box.textContent = cname + "：ネットワーク遮断中";
   };
   xhr.send();
+}
+
+
+function searchCity() {
+  const q = document.getElementById("cityInput").value.trim(); if (!q) return;
+  fetch("https://open-meteo.com" + encodeURIComponent(q) + "&count=1&language=ja&format=json")
+    .then(r => r.json()).then(d => {
+      if (d.results && d.results[0]) {
+        setStore("w_city", { name: d.results[0].name, lat: d.results[0].latitude, lon: d.results[0].longitude });
+        loadWeather(); alert("地域を「" + d.results[0].name + "」に変更しました");
+      } else { alert("地域が見つかりませんでした"); }
+    });
 }
  
 updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
