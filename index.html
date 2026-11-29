@@ -673,8 +673,8 @@ function saveGarbage() {
 
  /* ▼ JSONBin.io 確実同期システム ▼ */
 (function() {
-  const BIN_ID = "6b0981921b390e1b559b73fd";
-  const MASTER_KEY = "$2a$10$GPJ9V3zIUah9aO0gCSOv/OvCmtvt00IFokp61Ad6Z.0v3wzZLj24S";
+  const BIN_ID = "6b0c2d2275de94618d344545 ";
+  const MASTER_KEY = "$2a$10$e0p3BdK94iWdNgBv5Y4LDefwqyboSZj0NXE8pfMAzSCS5d9u/wBgW";
   const BIN_URL = "https://api.jsonbin.io/v3/b/" + BIN_ID;
 
 
@@ -765,7 +765,7 @@ function saveGarbage() {
   }
 
   pullFromCloud();
-  setInterval(pullFromCloud, 30000);
+  setInterval(pullFromCloud, 60000);
 })();
 function updatePhotoPreview() { if (typeof loadMsgEditor === "function") loadMsgEditor(); }
 window.toggleEdit = function() {
