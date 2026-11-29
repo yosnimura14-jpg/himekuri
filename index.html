@@ -230,6 +230,7 @@
 
   <main class="main-split">
     <section class="left">
+      <div id="diffBadge" class="diff-badge" style="display:none;"></div>
       <div id="ym">----年 --月</div>
       <div id="day">--</div>
       <div id="week">-曜日</div>
@@ -379,7 +380,6 @@ function updateClock() {
   const realStr = (now.getMonth() + 1) + "月" + now.getDate() + "日(" + shortWeeks.at(now.getDay()) + ")";
   document.getElementById("realTodayBar").innerHTML = '今日は<span class="big-today-date">' + realStr + '</span>です';
 }
-
 function updateWeatherDisplay() {
   const city = getStore("w_city", { name: "群馬県玉村町", lat: 36.30, lon: 139.11 });
   const cname = (city && city.name) || "群馬県玉村町";
@@ -388,17 +388,25 @@ function updateWeatherDisplay() {
   const t = getTargetDate();
   const key = dateKey(t);
   const idx = weatherDaily.time.indexOf(key);
+  const dLabel = offsetDays === 0 ? "" : "（" + (t.getMonth() + 1) + "/" + t.getDate() + "）";
   if (idx === -1) {
-    box.textContent = cname + "（" + (t.getMonth() + 1) + "/" + t.getDate() + "）：予報データなし（16日先まで対応）";
+    box.innerHTML = '<div style="font-size:1.1rem; color:#475569;">📍 ' + esc(cname + dLabel) + '</div><div>予報データなし（16日先まで対応）</div>';
     return;
   }
-  const wMap = { 0:"☀ 快晴", 1:"🌤 晴れ", 2:"⛅ 晴れ時々くもり", 3:"☁ くもり", 45:"🌫 霧", 48:"🌫 霧", 51:"🌦 小雨", 53:"🌦 雨", 55:"☔ 雨", 61:"☔ 雨", 63:"☔ 雨", 65:"☔ 大雨", 71:"⛄ 雪", 73:"⛄ 雪", 75:"⛄ 大雪", 80:"🌦 にわか雨", 81:"☔ にわか雨", 95:"⚡ 雷雨" };
+  const wMap = { 0:"☀️ 快晴", 1:"🌤️ 晴れ", 2:"⛅ 晴れ時々くもり", 3:"☁️ くもり", 45:"🌫️ 霧", 48:"🌫️ 霧", 51:"🌦️ 小雨", 53:"🌦️ 雨", 55:"☔ 雨", 61:"☔ 雨", 63:"☔ 雨", 65:"☔ 大雨", 71:"⛄ 雪", 73:"⛄ 雪", 75:"⛄ 大雪", 80:"🌦️ にわか雨", 81:"☔ にわか雨", 95:"⚡ 雷雨" };
   const code = weatherDaily.weather_code.at(idx);
   const max = Math.round(weatherDaily.temperature_2m_max.at(idx));
   const min = Math.round(weatherDaily.temperature_2m_min.at(idx));
   const pop = weatherDaily.precipitation_probability_max.at(idx);
-  const dLabel = offsetDays === 0 ? "" : "（" + (t.getMonth() + 1) + "/" + t.getDate() + "）";
-  box.textContent = cname + dLabel + "：" + (wMap[code] || "🌤 晴れ") + "　最高 " + max + "℃ / 最低 " + min + "℃（降水 " + pop + "%）";
+  const wText = wMap[code] || "🌤️ 晴れ";
+  box.innerHTML =
+    '<div style="font-size:1.05rem; color:#334155; margin-bottom:0.2rem;">📍 ' + esc(cname + dLabel) + '</div>' +
+    '<div style="font-size:1.55rem; font-weight:900; color:#1e3a8a; margin-bottom:0.25rem;">' + wText + '</div>' +
+    '<div style="font-size:1.25rem; font-weight:900;">' +
+      '<span style="color:#dc2626;">🌡️ 最高 ' + max + '℃</span> ／ ' +
+      '<span style="color:#2563eb;">❄️ 最低 ' + min + '℃</span>' +
+      '<span style="color:#0369a1; font-size:1.1rem; margin-left:0.4rem;">💧降水 ' + pop + '%</span>' +
+    '</div>';
 }
 
 function loadWeather() {
@@ -556,9 +564,6 @@ function render() {
   const holEl = document.getElementById("holiday");
   if (hol) { holEl.textContent = hol; holEl.style.display = "inline-block"; } else { holEl.style.display = "none"; }
 
-  const metaRow = document.querySelector(".meta-row");
-  let diffEl = document.getElementById("diffBadge");
-  if (!diffEl) { diffEl = document.createElement("span"); diffEl.id = "diffBadge"; diffEl.className = "diff-badge"; metaRow.appendChild(diffEl); }
   const diffTxt = getDiffText();
   if (diffTxt) { diffEl.textContent = diffTxt; diffEl.style.display = "inline-block"; } else { diffEl.style.display = "none"; }
 
@@ -738,6 +743,15 @@ updateClock();
 setInterval(updateClock, 1000);
 render();
 loadWeather();
+window.toggleEdit = function() {
+  const pane = document.getElementById("rightPane");
+  if (!pane) return;
+  const isEd = pane.classList.toggle("editing");
+  const btn = document.getElementById("toggleEditBtn");
+  if (btn) btn.textContent = isEd ? "カレンダーに戻る" : "家族用編集";
+  if (isEd && typeof refreshEditor === "function") refreshEditor();
+  else if (typeof render === "function") render();
+};
 
 </script>
 </body>
