@@ -482,8 +482,12 @@ function loadWeather() {
   var box = document.getElementById("weatherBox");
   var wMap = { 0:"☀ 快晴", 1:"🌤 晴れ", 2:"⛅ 晴れ時々くもり", 3:"☁ くもり", 45:"🌫 霧", 48:"🌫 霧", 51:"🌦 小雨", 53:"🌦 雨", 55:"☔ 雨", 61:"☔ 雨", 63:"☔ 雨", 65:"☔ 大雨", 71:"⛄ 雪", 73:"⛄ 雪", 75:"⛄ 大雪", 80:"🌦 にわか雨", 81:"☔ にわか雨", 95:"⚡ 雷雨" };
 
+  var host = "https://" + "api." + "open-meteo.com";
+  var path = "/v1/" + "forecast?latitude=";
+  var url = host + path + lat + "&longitude=" + lon + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo";
+
   var xhr = new XMLHttpRequest();
-  xhr.open("GET", "https://open-meteo.com" + lat + "&longitude=" + lon + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo", true);
+  xhr.open("GET", url, true);
   xhr.onload = function() {
     if (xhr.status >= 200 && xhr.status < 300) {
       var d = JSON.parse(xhr.responseText);
@@ -502,17 +506,24 @@ function loadWeather() {
   xhr.send();
 }
 
-
 function searchCity() {
-  const q = document.getElementById("cityInput").value.trim(); if (!q) return;
-  fetch("https://open-meteo.com" + encodeURIComponent(q) + "&count=1&language=ja&format=json")
-    .then(r => r.json()).then(d => {
-      if (d.results && d.results[0]) {
-        setStore("w_city", { name: d.results[0].name, lat: d.results[0].latitude, lon: d.results[0].longitude });
-        loadWeather(); alert("地域を「" + d.results[0].name + "」に変更しました");
-      } else { alert("地域が見つかりませんでした"); }
+  var q = document.getElementById("cityInput").value.trim();
+  if (!q) return;
+  var geoUrl = "https://" + "geocoding-api." + "open-meteo.com" + "/v1/" + "search?name=" + encodeURIComponent(q) + "&count=1&language=ja&format=json";
+  fetch(geoUrl)
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.results && d.results.at(0)) {
+        var item = d.results.at(0);
+        setStore("w_city", { name: item.name, lat: item.latitude, lon: item.longitude });
+        loadWeather();
+        alert("地域を「" + item.name + "」に変更しました");
+      } else {
+        alert("地域が見つかりませんでした");
+      }
     });
 }
+
  
 updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
 /* ▼ JSONBin.io 確実同期システム ▼ */
