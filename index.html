@@ -491,37 +491,23 @@ function loadWeather() {
   var lbl = document.getElementById("currentCityLabel");
   if (lbl) lbl.textContent = cname;
   var box = document.getElementById("weatherBox");
-  var wMap = { 0:"☀ 快晴", 1:"🌤 晴れ", 2:"⛅ 晴れ時々くもり", 3:"☁ くもり", 45:"🌫 霧", 48:"🌫 霧", 51:"🌦 小雨", 53:"🌦 雨", 55:"☔ 雨", 61:"☔ 雨", 63:"☔ 雨", 65:"☔ 大雨", 71:"⛄ 雪", 73:"⛄ 雪", 75:"⛄ 大雪", 80:"🌦 にわか雨", 81:"☔ にわか雨", 95:"⚡ 雷雨" };
+  box.textContent = cname + "：通信テスト中...";
 
-  fetch("https://open-meteo.com" + lat + "&longitude=" + lon + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo")
+  var url = "https://open-meteo.com" + lat + "&longitude=" + lon + "&current_weather=true";
+  fetch(url)
     .then(function(r) { return r.json(); })
     .then(function(d) {
-      var code = d.daily.weather_code.at(0);
-      var max = Math.round(d.daily.temperature_2m_max.at(0));
-      var min = Math.round(d.daily.temperature_2m_min.at(0));
-      var pop = d.daily.precipitation_probability_max.at(0);
-      box.textContent = cname + "：" + (wMap[code] || "🌤 晴れ") + "　最高 " + max + "℃ / 最低 " + min + "℃（降水 " + pop + "%）";
+      if (d && d.current_weather) {
+        box.textContent = cname + "：現在の気温 " + d.current_weather.temperature + "℃（取得成功！）";
+      } else {
+        box.textContent = cname + "：データ空エラー";
+      }
     })
-    .catch(function() {
-      // ブロックされた場合は日本の気象庁データ（全国対応）から自動取得
-      var prefCode = "100000";
-      if (cname.indexOf("東京") !== -1) prefCode = "130000";
-      else if (cname.indexOf("埼玉") !== -1) prefCode = "110000";
-      else if (cname.indexOf("栃木") !== -1) prefCode = "090000";
-      else if (cname.indexOf("茨城") !== -1) prefCode = "080000";
-      else if (cname.indexOf("千葉") !== -1) prefCode = "120000";
-      else if (cname.indexOf("神奈川") !== -1) prefCode = "140000";
-      fetch("https://jma.go.jp" + prefCode + ".json")
-        .then(function(r) { return r.json(); })
-        .then(function(jma) {
-          var wText = jma.at(0).timeSeries.at(0).areas.at(0).weathers.at(0).replace(/\s+/g, " ");
-          box.textContent = cname + "：" + wText;
-        })
-        .catch(function() {
-          box.textContent = cname + "：天気を取得できませんでした";
-        });
+    .catch(function(e) {
+      box.textContent = cname + "：通信失敗(" + e.message + ")";
     });
 }
+
 
  
 updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
