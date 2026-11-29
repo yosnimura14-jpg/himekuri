@@ -473,10 +473,7 @@ function render() {
   document.getElementById("rokuyo").textContent = getRokuyo(t);
   const holEl = document.getElementById("holiday");
   if (hol) { holEl.textContent = hol; holEl.style.display = "inline-block"; } else { holEl.style.display = "none"; }
-
-  const metaRow = document.querySelector(".meta-row");
-  let diffEl = document.getElementById("diffBadge");
-  if (!diffEl) { diffEl = document.createElement("span"); diffEl.id = "diffBadge"; diffEl.className = "diff-badge"; metaRow.appendChild(diffEl); }
+  const diffEl = document.getElementById("diffBadge");
   const diffTxt = getDiffText();
   if (diffTxt) { diffEl.textContent = diffTxt; diffEl.style.display = "inline-block"; } else { diffEl.style.display = "none"; }
 
@@ -737,12 +734,7 @@ function render() {
   pullFromCloud();
   setInterval(pullFromCloud, 4000);
 })();
-
-function updatePhotoPreview() { loadMsgEditor(); }
-updateClock();
-setInterval(updateClock, 1000);
-render();
-loadWeather();
+function updatePhotoPreview() { if (typeof loadMsgEditor === "function") loadMsgEditor(); }
 window.toggleEdit = function() {
   const pane = document.getElementById("rightPane");
   if (!pane) return;
@@ -752,6 +744,10 @@ window.toggleEdit = function() {
   if (isEd && typeof refreshEditor === "function") refreshEditor();
   else if (typeof render === "function") render();
 };
+updateClock();
+setInterval(updateClock, 1000);
+render();
+loadWeather();
 
 </script>
 </body>
