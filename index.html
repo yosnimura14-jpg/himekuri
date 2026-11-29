@@ -545,23 +545,6 @@ function render() {
     main.innerHTML = html;
   }
 }
-function moveDay(n) { offsetDays += n; monthCursor = getTargetDate(); render(); }
-function resetToday() { offsetDays = 0; monthCursor = new Date(); render(); }
-function setView(m) {
-  viewMode = m;
-  document.getElementById("tabDay").classList.toggle("active", m === "day");
-  document.getElementById("tabWeek").classList.toggle("active", m === "week");
-  document.getElementById("tabMonth").classList.toggle("active", m === "month");
-  render();
-}
-function moveMonth(n) { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + n, 1); render(); }
-function selectDate(y, m, day) {
-  const today = new Date(); today.setHours(0,0,0,0);
-  const sel = new Date(y, m, day); sel.setHours(0,0,0,0);
-  offsetDays = Math.round((sel - today) / 86400000);
-  monthCursor = new Date(y, m, day);
-  setView("day");
-}
 
 function render() {
   const t = getTargetDate(), w = t.getDay(), hol = getHoliday(t);
