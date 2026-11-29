@@ -194,23 +194,27 @@
   }
   /* 午前/午後を白色に変更 */
   #ampm { color: #ffffff !important; }
+  /* 午前/午後を白色に変更 */
+  #ampm { color: #ffffff !important; }
 
-  /* 1か月カレンダーの枠が文字数で伸縮しないように固定 */
+  /* 〇日後表示バッジ */
+  .diff-badge {
+    background: #fef08a; color: #854d0e; border: 2px solid #facc15;
+    padding: 0.25rem 0.9rem; border-radius: 999px; font-size: 1.15rem; font-weight: 900;
+  }
+
+  /* 1か月カレンダーの枠が文字数で伸縮しないように完全固定 */
   .month-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
   }
-  .month-cell {
+  .m-cell {
     min-width: 0;
     overflow: hidden;
-    word-break: break-all;
   }
-  .month-cell .m-trash, .month-cell .m-event {
-    font-size: 0.75rem;
-    line-height: 1.25;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .m-trash {
+    font-size: 0.78rem; color: #b45309; font-weight: bold;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 </style>
 </head>
@@ -317,11 +321,12 @@
     </section>
   </main>
 <script>
-const weeks = ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"];
+ const weeks = ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"];
 const shortWeeks = ["日", "月", "火", "水", "木", "金", "土"];
 const rokuyos = ["大安", "赤口", "先勝", "友引", "先負", "仏滅"];
 const defaultGarbage = ["", "燃えるごみ", "", "プラスチック・缶", "燃えるごみ", "古紙・ペットボトル", ""];
 let offsetDays = 0, viewMode = "day", monthCursor = new Date(), idleTimer = null;
+let weatherDaily = null;
 
 function getStore(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
 function setStore(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -333,8 +338,8 @@ function getRokuyo(d) {
     const parts = new Intl.DateTimeFormat("ja-JP-u-ca-chinese", { month: "numeric", day: "numeric" }).formatToParts(d);
     const m = parseInt(parts.find(p => p.type === "month").value, 10);
     const day = parseInt(parts.find(p => p.type === "day").value, 10);
-    return rokuyos[(m + day) % 6];
-  } catch (e) { return rokuyos[(d.getMonth() + d.getDate()) % 6]; }
+    return rokuyos.at((m + day) % 6);
+  } catch (e) { return rokuyos.at((d.getMonth() + d.getDate()) % 6); }
 }
 function getWareki(y) { return y >= 2019 ? "令和" + (y === 2019 ? "元" : (y - 2018)) + "年" : y + "年"; }
 function getHoliday(d) {
@@ -350,135 +355,305 @@ function getHoliday(d) {
 function getGarbageForDate(d) {
   const custom = getStore("g_custom", {}), k = dateKey(d);
   if (Object.prototype.hasOwnProperty.call(custom, k)) return custom[k] === "休み" || custom[k] === "なし" ? "" : custom[k];
-  const rules = getStore("g_rules", defaultGarbage), rule = rules[d.getDay()] || "";
+  const rules = getStore("g_rules", defaultGarbage), rule = rules.at(d.getDay()) || "";
   if (!rule) return "";
   if (rule.indexOf(":") !== -1) {
     const sp = rule.split(":"), nth = Math.floor((d.getDate() - 1) / 7) + 1;
-    return sp[1].split(",").map(Number).indexOf(nth) !== -1 ? sp[0] : "";
+    return sp.at(1).split(",").map(Number).indexOf(nth) !== -1 ? sp.at(0) : "";
   }
   return rule;
 }
+function getDiffText() {
+  if (offsetDays === 0) return "";
+  if (offsetDays === 1) return "明日を表示しています";
+  if (offsetDays === -1) return "昨日を表示しています";
+  return offsetDays > 0 ? offsetDays + "日後を表示しています" : Math.abs(offsetDays) + "日前を表示しています";
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
 
 function updateClock() {
   const now = new Date(), h = now.getHours(), m = String(now.getMinutes()).padStart(2, "0");
   document.getElementById("ampm").textContent = h < 12 ? "午前" : "午後";
   const h12 = h % 12 === 0 ? 12 : h % 12;
   document.getElementById("clock").textContent = h12 + ":" + m;
-  const realStr = (now.getMonth() + 1) + "月" + now.getDate() + "日(" + shortWeeks[now.getDay()] + ")";
+  const realStr = (now.getMonth() + 1) + "月" + now.getDate() + "日(" + shortWeeks.at(now.getDay()) + ")";
   document.getElementById("realTodayBar").innerHTML = '今日は<span class="big-today-date">' + realStr + '</span>です';
 }
 
-let currentDate = new Date();
-let currentTab = "day";
-let weatherDaily = null;
-
-function isSameDay(d1, d2) {
-  return d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
-}
-
-function getDiffDaysText(target) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const t = new Date(target);
-  t.setHours(0, 0, 0, 0);
-  const diff = Math.round((t - today) / 86400000);
-  if (diff === 0) return "";
-  if (diff === 1) return "明日を表示しています";
-  if (diff === -1) return "昨日を表示しています";
-  return diff > 0 ? diff + "日後を表示しています" : Math.abs(diff) + "日前を表示しています";
-}
-
-function getTrashForDate(d) {
-  const rules = getStore("trashRules", []);
-  const dow = d.getDay();
-  const nth = Math.floor((d.getDate() - 1) / 7) + 1;
-  const hit = [];
-  rules.forEach(function(r) {
-    if (Number(r.dow) !== dow) return;
-    if (r.freq === "every") hit.push(r.label);
-    else if (r.freq === "13" && (nth === 1 || nth === 3)) hit.push(r.label);
-    else if (r.freq === "24" && (nth === 2 || nth === 4)) hit.push(r.label);
-  });
-  return hit;
-}
-
 function updateWeatherDisplay() {
-  var city = getStore("w_city", { name: "群馬県玉村町", lat: 36.30, lon: 139.11 });
-  var cname = (city && city.name) || "群馬県玉村町";
-  var box = document.getElementById("weatherBox");
+  const city = getStore("w_city", { name: "群馬県玉村町", lat: 36.30, lon: 139.11 });
+  const cname = (city && city.name) || "群馬県玉村町";
+  const box = document.getElementById("weatherBox");
   if (!box || !weatherDaily || !weatherDaily.time) return;
-
-  var y = currentDate.getFullYear();
-  var m = String(currentDate.getMonth() + 1).padStart(2, "0");
-  var d = String(currentDate.getDate()).padStart(2, "0");
-  var key = y + "-" + m + "-" + d;
-  var idx = weatherDaily.time.indexOf(key);
-
+  const t = getTargetDate();
+  const key = dateKey(t);
+  const idx = weatherDaily.time.indexOf(key);
   if (idx === -1) {
-    box.textContent = cname + "：この日の予報データはありません（16日先まで対応）";
+    box.textContent = cname + "（" + (t.getMonth() + 1) + "/" + t.getDate() + "）：予報データなし（16日先まで対応）";
     return;
   }
-  var wMap = { 0:"☀ 快晴", 1:"🌤 晴れ", 2:"⛅ 晴れ時々くもり", 3:"☁ くもり", 45:"🌫 霧", 48:"🌫 霧", 51:"🌦 小雨", 53:"🌦 雨", 55:"☔ 雨", 61:"☔ 雨", 63:"☔ 雨", 65:"☔ 大雨", 71:"⛄ 雪", 73:"⛄ 雪", 75:"⛄ 大雪", 80:"🌦 にわか雨", 81:"☔ にわか雨", 95:"⚡ 雷雨" };
-  var code = weatherDaily.weather_code.at(idx);
-  var max = Math.round(weatherDaily.temperature_2m_max.at(idx));
-  var min = Math.round(weatherDaily.temperature_2m_min.at(idx));
-  var pop = weatherDaily.precipitation_probability_max.at(idx);
-  var dateLabel = isSameDay(currentDate, new Date()) ? "" : "（" + (currentDate.getMonth() + 1) + "/" + currentDate.getDate() + "）";
-  box.textContent = cname + dateLabel + "：" + (wMap[code] || "🌤 晴れ") + "　最高 " + max + "℃ / 最低 " + min + "℃（降水 " + pop + "%）";
+  const wMap = { 0:"☀ 快晴", 1:"🌤 晴れ", 2:"⛅ 晴れ時々くもり", 3:"☁ くもり", 45:"🌫 霧", 48:"🌫 霧", 51:"🌦 小雨", 53:"🌦 雨", 55:"☔ 雨", 61:"☔ 雨", 63:"☔ 雨", 65:"☔ 大雨", 71:"⛄ 雪", 73:"⛄ 雪", 75:"⛄ 大雪", 80:"🌦 にわか雨", 81:"☔ にわか雨", 95:"⚡ 雷雨" };
+  const code = weatherDaily.weather_code.at(idx);
+  const max = Math.round(weatherDaily.temperature_2m_max.at(idx));
+  const min = Math.round(weatherDaily.temperature_2m_min.at(idx));
+  const pop = weatherDaily.precipitation_probability_max.at(idx);
+  const dLabel = offsetDays === 0 ? "" : "（" + (t.getMonth() + 1) + "/" + t.getDate() + "）";
+  box.textContent = cname + dLabel + "：" + (wMap[code] || "🌤 晴れ") + "　最高 " + max + "℃ / 最低 " + min + "℃（降水 " + pop + "%）";
 }
 
 function loadWeather() {
-  var city = getStore("w_city", { name: "群馬県玉村町", lat: 36.30, lon: 139.11 });
-  var lat = (city && Number(city.lat)) || 36.30;
-  var lon = (city && Number(city.lon)) || 139.11;
-  var cname = (city && city.name) || "群馬県玉村町";
-  var lbl = document.getElementById("currentCityLabel");
+  const city = getStore("w_city", { name: "群馬県玉村町", lat: 36.30, lon: 139.11 });
+  const lat = (city && Number(city.lat)) || 36.30;
+  const lon = (city && Number(city.lon)) || 139.11;
+  const cname = (city && city.name) || "群馬県玉村町";
+  const lbl = document.getElementById("currentCityLabel");
   if (lbl) lbl.textContent = cname;
-  var box = document.getElementById("weatherBox");
-
-  var host = "https://" + "api." + "open-meteo.com";
-  var path = "/v1/" + "forecast?latitude=";
-  var url = host + path + lat + "&longitude=" + lon + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=16&timezone=Asia%2FTokyo";
-
-  var xhr = new XMLHttpRequest();
+  const box = document.getElementById("weatherBox");
+  const host = "https://" + "api." + "open-meteo.com";
+  const path = "/v1/" + "forecast?latitude=";
+  const url = host + path + lat + "&longitude=" + lon + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=16&timezone=Asia%2FTokyo";
+  const xhr = new XMLHttpRequest();
   xhr.open("GET", url, true);
   xhr.onload = function() {
     if (xhr.status >= 200 && xhr.status < 300) {
-      var d = JSON.parse(xhr.responseText);
+      const d = JSON.parse(xhr.responseText);
       weatherDaily = d.daily;
       updateWeatherDisplay();
-    } else {
-      box.textContent = cname + "：取得エラー(" + xhr.status + ")";
-    }
+    } else { box.textContent = cname + "：取得エラー(" + xhr.status + ")"; }
   };
-  xhr.onerror = function() {
-    box.textContent = cname + "：ネットワーク遮断中";
-  };
+  xhr.onerror = function() { box.textContent = cname + "：通信エラー"; };
   xhr.send();
 }
 
-
 function searchCity() {
-  var q = document.getElementById("cityInput").value.trim();
+  const q = document.getElementById("cityInput").value.trim();
   if (!q) return;
-  var geoUrl = "https://" + "geocoding-api." + "open-meteo.com" + "/v1/" + "search?name=" + encodeURIComponent(q) + "&count=1&language=ja&format=json";
-  fetch(geoUrl)
-    .then(function(r) { return r.json(); })
-    .then(function(d) {
-      if (d.results && d.results.at(0)) {
-        var item = d.results.at(0);
-        setStore("w_city", { name: item.name, lat: item.latitude, lon: item.longitude });
-        loadWeather();
-        alert("地域を「" + item.name + "」に変更しました");
-      } else {
-        alert("地域が見つかりませんでした");
-      }
-    });
+  const geoUrl = "https://" + "geocoding-api." + "open-meteo.com" + "/v1/" + "search?name=" + encodeURIComponent(q) + "&count=1&language=ja&format=json";
+  fetch(geoUrl).then(r => r.json()).then(d => {
+    if (d.results && d.results.at(0)) {
+      const item = d.results.at(0);
+      setStore("w_city", { name: item.name, lat: item.latitude, lon: item.longitude });
+      loadWeather();
+      alert("地域を「" + item.name + "」に変更しました");
+    } else { alert("地域が見つかりませんでした"); }
+  });
+}
+function moveDay(n) { offsetDays += n; monthCursor = getTargetDate(); render(); }
+function resetToday() { offsetDays = 0; monthCursor = new Date(); render(); }
+function setView(m) {
+  viewMode = m;
+  document.getElementById("tabDay").classList.toggle("active", m === "day");
+  document.getElementById("tabWeek").classList.toggle("active", m === "week");
+  document.getElementById("tabMonth").classList.toggle("active", m === "month");
+  render();
+}
+function moveMonth(n) { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + n, 1); render(); }
+function selectDate(y, m, day) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const sel = new Date(y, m, day); sel.setHours(0,0,0,0);
+  offsetDays = Math.round((sel - today) / 86400000);
+  monthCursor = new Date(y, m, day);
+  setView("day");
 }
 
- 
-updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
-/* ▼ JSONBin.io 確実同期システム ▼ */
+function render() {
+  const t = getTargetDate(), w = t.getDay(), hol = getHoliday(t);
+  const cls = (w === 0 || hol) ? "sun" : (w === 6 ? "sat" : "");
+  document.getElementById("ym").textContent = getWareki(t.getFullYear()) + "（" + t.getFullYear() + "年）" + (t.getMonth() + 1) + "月";
+  const dayEl = document.getElementById("day"); dayEl.textContent = t.getDate(); dayEl.className = cls;
+  const wkEl = document.getElementById("week"); wkEl.textContent = weeks.at(w); wkEl.className = cls;
+  document.getElementById("rokuyo").textContent = getRokuyo(t);
+  const holEl = document.getElementById("holiday");
+  if (hol) { holEl.textContent = hol; holEl.style.display = "inline-block"; } else { holEl.style.display = "none"; }
+
+  const metaRow = document.querySelector(".meta-row");
+  let diffEl = document.getElementById("diffBadge");
+  if (!diffEl) { diffEl = document.createElement("span"); diffEl.id = "diffBadge"; diffEl.className = "diff-badge"; metaRow.appendChild(diffEl); }
+  const diffTxt = getDiffText();
+  if (diffTxt) { diffEl.textContent = diffTxt; diffEl.style.display = "inline-block"; } else { diffEl.style.display = "none"; }
+
+  updateWeatherDisplay();
+  const main = document.getElementById("mainContent");
+  const todos = getStore("todos", {}), k = dateKey(t);
+
+  if (viewMode === "day") {
+    let html = "";
+    const g = getGarbageForDate(t);
+    html += '<div class="garbage-banner">🗑 ゴミ出し：' + (g ? esc(g) : "本日はありません") + '</div>';
+
+    const dayMsgs = getStore("f_msg_days", {});
+    const msg = Object.prototype.hasOwnProperty.call(dayMsgs, k) ? dayMsgs[k] : getStore("f_msg", "");
+    const photo = localStorage.getItem("f_photo") || "";
+    if (msg || photo) {
+      html += '<div class="msg-wrap">';
+      if (photo) html += '<img class="msg-photo" src="' + photo + '" />';
+      html += '<div class="msg-text">💌 ' + esc(msg || "家族からの写真が届いています") + '</div></div>';
+    }
+
+    const list = todos[k] || [];
+    html += '<div class="card"><div class="sec-title">📅 今日の予定</div>';
+    if (list.length === 0) html += '<div style="color:#6b7280; font-size:1.25rem;">予定はありません</div>';
+    else list.forEach(item => { html += '<div class="todo-item"><span>・' + esc(item) + '</span></div>'; });
+    html += '</div>';
+
+    const shops = getStore("shop_list", []);
+    if (shops.length > 0) {
+      html += '<div class="card"><div class="sec-title">🛒 買い物メモ（タップでチェック）</div><div class="shop-list">';
+      shops.forEach((s, i) => {
+        html += '<div class="shop-item' + (s.done ? ' done' : '') + '" onclick="toggleShop(' + i + ')"><span class="shop-check"></span>' + esc(s.text) + '</div>';
+      });
+      html += '</div></div>';
+    }
+    main.innerHTML = html;
+  } else if (viewMode === "week") {
+    let html = "";
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(t); d.setDate(t.getDate() + i);
+      const dw = d.getDay(), dHol = getHoliday(d);
+      const dCls = (dw === 0 || dHol) ? "sun" : (dw === 6 ? "sat" : "");
+      const dk = dateKey(d), dTodos = todos[dk] || [], dG = getGarbageForDate(d);
+      html += '<div class="week-row' + (i === 0 ? ' is-today' : '') + '" onclick="selectDate(' + d.getFullYear() + ',' + d.getMonth() + ',' + d.getDate() + ')" style="cursor:pointer;">';
+      html += '<div class="' + dCls + '" style="width:7.5rem; font-weight:900; flex-shrink:0;">' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + shortWeeks.at(dw) + ')</div>';
+      html += '<div style="flex:1; min-width:0;">';
+      if (dG) html += '<span style="background:#fef3c7; color:#92400e; padding:0.15rem 0.5rem; border-radius:6px; font-size:1rem; font-weight:bold; margin-right:0.5rem;">🗑' + esc(dG) + '</span>';
+      html += '<span style="font-weight:bold;">' + (dTodos.length ? dTodos.map(esc).join(" / ") : "予定なし") + '</span>';
+      html += '</div></div>';
+    }
+    main.innerHTML = html;
+  } else {
+    const y = monthCursor.getFullYear(), m = monthCursor.getMonth();
+    const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
+    let html = '<div class="month-header"><button onclick="moveMonth(-1)">◀ 前月</button><strong style="font-size:1.35rem;">' + y + '年 ' + (m + 1) + '月</strong><button onclick="moveMonth(1)">翌月 ▶</button></div>';
+    html += '<div class="month-grid">';
+    shortWeeks.forEach((sw, idx) => {
+      const hCls = idx === 0 ? "sun" : (idx === 6 ? "sat" : "");
+      html += '<div class="' + hCls + '" style="text-align:center; font-weight:900; padding-bottom:0.2rem;">' + sw + '</div>';
+    });
+    for (let i = 0; i < first.getDay(); i++) html += '<div></div>';
+    for (let day = 1; day <= last.getDate(); day++) {
+      const d = new Date(y, m, day), dw = d.getDay(), dHol = getHoliday(d);
+      const dCls = (dw === 0 || dHol) ? "sun" : (dw === 6 ? "sat" : "");
+      const dk = dateKey(d), dTodos = todos[dk] || [], dG = getGarbageForDate(d);
+      const isSel = dk === k;
+      html += '<div class="m-cell' + (isSel ? ' selected' : '') + '" onclick="selectDate(' + y + ',' + m + ',' + day + ')">';
+      html += '<div class="' + dCls + '" style="font-weight:900;">' + day + '</div>';
+      if (dG) html += '<div class="m-trash">🗑' + esc(dG) + '</div>';
+      if (dTodos.length) html += '<div class="m-dot">・' + esc(dTodos.at(0)) + '</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+    main.innerHTML = html;
+  }
+}
+function moveDay(n) { offsetDays += n; monthCursor = getTargetDate(); render(); }
+function resetToday() { offsetDays = 0; monthCursor = new Date(); render(); }
+function setView(m) {
+  viewMode = m;
+  document.getElementById("tabDay").classList.toggle("active", m === "day");
+  document.getElementById("tabWeek").classList.toggle("active", m === "week");
+  document.getElementById("tabMonth").classList.toggle("active", m === "month");
+  render();
+}
+function moveMonth(n) { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + n, 1); render(); }
+function selectDate(y, m, day) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const sel = new Date(y, m, day); sel.setHours(0,0,0,0);
+  offsetDays = Math.round((sel - today) / 86400000);
+  monthCursor = new Date(y, m, day);
+  setView("day");
+}
+
+function render() {
+  const t = getTargetDate(), w = t.getDay(), hol = getHoliday(t);
+  const cls = (w === 0 || hol) ? "sun" : (w === 6 ? "sat" : "");
+  document.getElementById("ym").textContent = getWareki(t.getFullYear()) + "（" + t.getFullYear() + "年）" + (t.getMonth() + 1) + "月";
+  const dayEl = document.getElementById("day"); dayEl.textContent = t.getDate(); dayEl.className = cls;
+  const wkEl = document.getElementById("week"); wkEl.textContent = weeks.at(w); wkEl.className = cls;
+  document.getElementById("rokuyo").textContent = getRokuyo(t);
+  const holEl = document.getElementById("holiday");
+  if (hol) { holEl.textContent = hol; holEl.style.display = "inline-block"; } else { holEl.style.display = "none"; }
+
+  const metaRow = document.querySelector(".meta-row");
+  let diffEl = document.getElementById("diffBadge");
+  if (!diffEl) { diffEl = document.createElement("span"); diffEl.id = "diffBadge"; diffEl.className = "diff-badge"; metaRow.appendChild(diffEl); }
+  const diffTxt = getDiffText();
+  if (diffTxt) { diffEl.textContent = diffTxt; diffEl.style.display = "inline-block"; } else { diffEl.style.display = "none"; }
+
+  updateWeatherDisplay();
+  const main = document.getElementById("mainContent");
+  const todos = getStore("todos", {}), k = dateKey(t);
+
+  if (viewMode === "day") {
+    let html = "";
+    const g = getGarbageForDate(t);
+    html += '<div class="garbage-banner">🗑 ゴミ出し：' + (g ? esc(g) : "本日はありません") + '</div>';
+
+    const dayMsgs = getStore("f_msg_days", {});
+    const msg = Object.prototype.hasOwnProperty.call(dayMsgs, k) ? dayMsgs[k] : getStore("f_msg", "");
+    const photo = localStorage.getItem("f_photo") || "";
+    if (msg || photo) {
+      html += '<div class="msg-wrap">';
+      if (photo) html += '<img class="msg-photo" src="' + photo + '" />';
+      html += '<div class="msg-text">💌 ' + esc(msg || "家族からの写真が届いています") + '</div></div>';
+    }
+
+    const list = todos[k] || [];
+    html += '<div class="card"><div class="sec-title">📅 今日の予定</div>';
+    if (list.length === 0) html += '<div style="color:#6b7280; font-size:1.25rem;">予定はありません</div>';
+    else list.forEach(item => { html += '<div class="todo-item"><span>・' + esc(item) + '</span></div>'; });
+    html += '</div>';
+
+    const shops = getStore("shop_list", []);
+    if (shops.length > 0) {
+      html += '<div class="card"><div class="sec-title">🛒 買い物メモ（タップでチェック）</div><div class="shop-list">';
+      shops.forEach((s, i) => {
+        html += '<div class="shop-item' + (s.done ? ' done' : '') + '" onclick="toggleShop(' + i + ')"><span class="shop-check"></span>' + esc(s.text) + '</div>';
+      });
+      html += '</div></div>';
+    }
+    main.innerHTML = html;
+  } else if (viewMode === "week") {
+    let html = "";
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(t); d.setDate(t.getDate() + i);
+      const dw = d.getDay(), dHol = getHoliday(d);
+      const dCls = (dw === 0 || dHol) ? "sun" : (dw === 6 ? "sat" : "");
+      const dk = dateKey(d), dTodos = todos[dk] || [], dG = getGarbageForDate(d);
+      html += '<div class="week-row' + (i === 0 ? ' is-today' : '') + '" onclick="selectDate(' + d.getFullYear() + ',' + d.getMonth() + ',' + d.getDate() + ')" style="cursor:pointer;">';
+      html += '<div class="' + dCls + '" style="width:7.5rem; font-weight:900; flex-shrink:0;">' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + shortWeeks.at(dw) + ')</div>';
+      html += '<div style="flex:1; min-width:0;">';
+      if (dG) html += '<span style="background:#fef3c7; color:#92400e; padding:0.15rem 0.5rem; border-radius:6px; font-size:1rem; font-weight:bold; margin-right:0.5rem;">🗑' + esc(dG) + '</span>';
+      html += '<span style="font-weight:bold;">' + (dTodos.length ? dTodos.map(esc).join(" / ") : "予定なし") + '</span>';
+      html += '</div></div>';
+    }
+    main.innerHTML = html;
+  } else {
+    const y = monthCursor.getFullYear(), m = monthCursor.getMonth();
+    const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
+    let html = '<div class="month-header"><button onclick="moveMonth(-1)">◀ 前月</button><strong style="font-size:1.35rem;">' + y + '年 ' + (m + 1) + '月</strong><button onclick="moveMonth(1)">翌月 ▶</button></div>';
+    html += '<div class="month-grid">';
+    shortWeeks.forEach((sw, idx) => {
+      const hCls = idx === 0 ? "sun" : (idx === 6 ? "sat" : "");
+      html += '<div class="' + hCls + '" style="text-align:center; font-weight:900; padding-bottom:0.2rem;">' + sw + '</div>';
+    });
+    for (let i = 0; i < first.getDay(); i++) html += '<div></div>';
+    for (let day = 1; day <= last.getDate(); day++) {
+      const d = new Date(y, m, day), dw = d.getDay(), dHol = getHoliday(d);
+      const dCls = (dw === 0 || dHol) ? "sun" : (dw === 6 ? "sat" : "");
+      const dk = dateKey(d), dTodos = todos[dk] || [], dG = getGarbageForDate(d);
+      const isSel = dk === k;
+      html += '<div class="m-cell' + (isSel ? ' selected' : '') + '" onclick="selectDate(' + y + ',' + m + ',' + day + ')">';
+      html += '<div class="' + dCls + '" style="font-weight:900;">' + day + '</div>';
+      if (dG) html += '<div class="m-trash">🗑' + esc(dG) + '</div>';
+      if (dTodos.length) html += '<div class="m-dot">・' + esc(dTodos.at(0)) + '</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+    main.innerHTML = html;
+  }
+}
+
+ /* ▼ JSONBin.io 確実同期システム ▼ */
 (function() {
   const BIN_ID = "6b0981921b390e1b559b73fd";
   const MASTER_KEY = "$2a$10$/da/HSqEqvLzykbgsjN4aepmYv4.N2LvaFIYsHcXvWRFFCsEKvBgS";
