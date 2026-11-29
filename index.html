@@ -491,24 +491,27 @@ function loadWeather() {
   var lbl = document.getElementById("currentCityLabel");
   if (lbl) lbl.textContent = cname;
   var box = document.getElementById("weatherBox");
-  box.textContent = cname + "：通信テスト中...";
+  var wMap = { 0:"☀ 快晴", 1:"🌤 晴れ", 2:"⛅ 晴れ時々くもり", 3:"☁ くもり", 45:"🌫 霧", 48:"🌫 霧", 51:"🌦 小雨", 53:"🌦 雨", 55:"☔ 雨", 61:"☔ 雨", 63:"☔ 雨", 65:"☔ 大雨", 71:"⛄ 雪", 73:"⛄ 雪", 75:"⛄ 大雪", 80:"🌦 にわか雨", 81:"☔ にわか雨", 95:"⚡ 雷雨" };
 
-  var url = "https://open-meteo.com" + lat + "&longitude=" + lon + "&current_weather=true";
-  fetch(url)
-    .then(function(r) { return r.json(); })
-    .then(function(d) {
-      if (d && d.current_weather) {
-        box.textContent = cname + "：現在の気温 " + d.current_weather.temperature + "℃（取得成功！）";
-      } else {
-        box.textContent = cname + "：データ空エラー";
-      }
-    })
-    .catch(function(e) {
-      box.textContent = cname + "：通信失敗(" + e.message + ")";
-    });
+  var xhr = new XMLHttpRequest();
+  xhr.open("GET", "https://open-meteo.com" + lat + "&longitude=" + lon + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo", true);
+  xhr.onload = function() {
+    if (xhr.status >= 200 && xhr.status < 300) {
+      var d = JSON.parse(xhr.responseText);
+      var code = d.daily.weather_code.at(0);
+      var max = Math.round(d.daily.temperature_2m_max.at(0));
+      var min = Math.round(d.daily.temperature_2m_min.at(0));
+      var pop = d.daily.precipitation_probability_max.at(0);
+      box.textContent = cname + "：" + (wMap[code] || "🌤 晴れ") + "　最高 " + max + "℃ / 最低 " + min + "℃（降水 " + pop + "%）";
+    } else {
+      box.textContent = cname + "：取得エラー(" + xhr.status + ")";
+    }
+  };
+  xhr.onerror = function() {
+    box.textContent = cname + "：ネットワーク遮断中";
+  };
+  xhr.send();
 }
-
-
  
 updateClock(); setInterval(updateClock, 1000); render(); loadWeather();
 /* ▼ JSONBin.io 確実同期システム ▼ */
