@@ -539,7 +539,7 @@ function render() {
     if (msg || photo) {
       html += '<div class="msg-wrap">';
       if (photo) html += '<img class="msg-photo" src="' + photo + '" />';
-      html += '<div class="msg-text">💌 ' + esc(msg || "家族からの写真が届いています") + '</div></div>';
+      html += '<div class="msg-text">💌 ' + esc(msg || "") + '</div></div>';
     }
 
     const shops = getStore("shop_list", []);
