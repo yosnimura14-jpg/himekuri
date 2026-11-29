@@ -220,6 +220,43 @@
     font-size: 0.78rem; color: #b45309; font-weight: bold;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  /* スマホ編集画面の入力欄・ボタンのはみ出し防止 */
+  @media (max-width: 900px) {
+   .nav-btns button {
+      font-size: 1rem;
+      padding: 0.75rem 0.25rem;
+      white-space: nowrap;
+    }
+   .edit-sec {
+      padding: 0.9rem;
+    }
+    .edit-sec h4 {
+      font-size: 1.2rem;
+    }
+    .edit-row {
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .edit-row input[type="text"],
+    .edit-row input:not([type]) {
+      width: 100%;
+      flex: 1 1 100%;
+      min-width: 0;
+      font-size: 1.15rem;
+      padding: 0.65rem 0.8rem;
+    }
+    .edit-sec button {
+      font-size: 1.15rem;
+      padding: 0.65rem 1.1rem;
+    }
+    .edit-row input[type="file"] {
+      width: 100%;
+      font-size: 1rem !important;
+    }
+    .g-grid {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
 </head>
  
