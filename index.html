@@ -733,6 +733,11 @@ function render() {
   setInterval(pullFromCloud, 4000);
 })();
 
+function updatePhotoPreview() { loadMsgEditor(); }
+updateClock();
+setInterval(updateClock, 1000);
+render();
+loadWeather();
 
 </script>
 </body>
