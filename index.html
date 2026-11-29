@@ -550,6 +550,85 @@ function render() {
     main.innerHTML = html;
   }
 }
+function toggleEdit() {
+  const pane = document.getElementById("rightPane");
+  const isEd = pane.classList.toggle("editing");
+  document.getElementById("toggleEditBtn").textContent = isEd ? "カレンダーに戻る" : "家族用編集";
+  if (isEd) refreshEditor(); else render();
+}
+function refreshEditor() {
+  const t = getTargetDate(), k = dateKey(t);
+  document.getElementById("editTargetLabel").textContent = (t.getMonth() + 1) + "月" + t.getDate() + "日(" + shortWeeks.at(t.getDay()) + ")";
+  const todos = getStore("todos", {}), list = todos[k] || [];
+  document.getElementById("editTodoList").innerHTML = list.map((item, i) => '<div class="todo-item"><span>' + esc(item) + '</span><button class="del-btn" onclick="delTodo(' + i + ')">削除</button></div>').join("");
+  const custom = getStore("g_custom", {});
+  document.getElementById("dayGarbageInput").value = custom[k] || "";
+  loadMsgEditor();
+  const shops = getStore("shop_list", []);
+  document.getElementById("editShopList").innerHTML = shops.map((s, i) => '<div class="todo-item"><span>' + esc(s.text) + '</span><button class="del-btn" onclick="delShop(' + i + ')">削除</button></div>').join("");
+  const rules = getStore("g_rules", defaultGarbage);
+  document.getElementById("garbageInputs").innerHTML = shortWeeks.map((sw, i) => '<label>' + sw + '曜日<input id="gRule_' + i + '" value="' + esc(rules.at(i) || "") + '" placeholder="なし" /></label>').join("");
+  const city = getStore("w_city", { name: "群馬県玉村町" });
+  document.getElementById("currentCityLabel").textContent = city.name;
+}
+function addTodo() {
+  const inp = document.getElementById("todoInput"), v = inp.value.trim(); if (!v) return;
+  const todos = getStore("todos", {}), k = dateKey(getTargetDate());
+  if (!todos[k]) todos[k] = [];
+  todos[k].push(v); setStore("todos", todos); inp.value = ""; refreshEditor();
+}
+function delTodo(i) {
+  const todos = getStore("todos", {}), k = dateKey(getTargetDate());
+  if (todos[k]) { todos[k].splice(i, 1); setStore("todos", todos); refreshEditor(); }
+}
+function saveDayGarbage() {
+  const v = document.getElementById("dayGarbageInput").value.trim(), custom = getStore("g_custom", {}), k = dateKey(getTargetDate());
+  if (v) custom[k] = v; else delete custom[k];
+  setStore("g_custom", custom); alert("この日のゴミ出し設定を反映しました");
+}
+function loadMsgEditor() {
+  const mode = document.querySelector('input[name="msgMode"]:checked').value, k = dateKey(getTargetDate());
+  const dayMsgs = getStore("f_msg_days", {});
+  document.getElementById("msgInput").value = mode === "day" ? (dayMsgs[k] || "") : getStore("f_msg", "");
+  const photo = localStorage.getItem("f_photo") || "";
+  document.getElementById("photoPreviewBox").innerHTML = photo ? '<img src="' + photo + '" style="max-height:90px; border-radius:8px;" />' : "";
+}
+function saveMsg() {
+  const mode = document.querySelector('input[name="msgMode"]:checked').value, v = document.getElementById("msgInput").value.trim();
+  if (mode === "day") { const dayMsgs = getStore("f_msg_days", {}), k = dateKey(getTargetDate()); if (v) dayMsgs[k] = v; else delete dayMsgs[k]; setStore("f_msg_days", dayMsgs); }
+  else { setStore("f_msg", v); }
+  alert("伝言を保存しました");
+}
+function handlePhoto(inp) {
+  const file = inp.files && inp.files.at(0); if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const cvs = document.createElement("canvas"), maxW = 400, scale = Math.min(1, maxW / img.width);
+      cvs.width = img.width * scale; cvs.height = img.height * scale;
+      cvs.getContext("2d").drawImage(img, 0, 0, cvs.width, cvs.height);
+      const dataUrl = cvs.toDataURL("image/jpeg", 0.7);
+      localStorage.setItem("f_photo", dataUrl);
+      document.getElementById("photoStatus").textContent = "写真を保存しました";
+      loadMsgEditor();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearPhoto() { localStorage.removeItem("f_photo"); document.getElementById("photoStatus").textContent = "写真を消しました"; loadMsgEditor(); }
+function addShop() {
+  const inp = document.getElementById("shopInput"), v = inp.value.trim(); if (!v) return;
+  const shops = getStore("shop_list", []); shops.push({ text: v, done: false }); setStore("shop_list", shops); inp.value = ""; refreshEditor();
+}
+function delShop(i) { const shops = getStore("shop_list", []); shops.splice(i, 1); setStore("shop_list", shops); refreshEditor(); }
+function toggleShop(i) { const shops = getStore("shop_list", []); if (shops.at(i)) { shops.at(i).done = !shops.at(i).done; setStore("shop_list", shops); render(); } }
+function saveGarbage() {
+  const rules = [];
+  for (let i = 0; i < 7; i++) rules.push(document.getElementById("gRule_" + i).value.trim());
+  setStore("g_rules", rules); alert("毎週のゴミ出し設定を保存しました");
+}
 
  /* ▼ JSONBin.io 確実同期システム ▼ */
 (function() {
