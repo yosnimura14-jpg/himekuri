@@ -485,23 +485,29 @@ function searchCity() {
 }
 function loadWeather() {
   var city = getStore("w_city", { name: "群馬県玉村町", lat: 36.30, lon: 139.11 });
-  if (!city || !city.lat || !city.lon) city = { name: "群馬県玉村町", lat: 36.30, lon: 139.11 };
+  var lat = (city && Number(city.lat)) || 36.30;
+  var lon = (city && Number(city.lon)) || 139.11;
+  var cname = (city && city.name) || "群馬県玉村町";
   var lbl = document.getElementById("currentCityLabel");
-  if (lbl) lbl.textContent = city.name;
+  if (lbl) lbl.textContent = cname;
   var box = document.getElementById("weatherBox");
   var wMap = { 0:"☀ 快晴", 1:"🌤 晴れ", 2:"⛅ 晴れ時々くもり", 3:"☁ くもり", 45:"🌫 霧", 48:"🌫 霧", 51:"🌦 小雨", 53:"🌦 雨", 55:"☔ 雨", 61:"☔ 雨", 63:"☔ 雨", 65:"☔ 大雨", 71:"⛄ 雪", 73:"⛄ 雪", 75:"⛄ 大雪", 80:"🌦 にわか雨", 81:"☔ にわか雨", 95:"⚡ 雷雨" };
 
-  fetch("https://open-meteo.com" + city.lat + "&longitude=" + city.lon + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo")
-    .then(function(r) { return r.json(); })
+  var url = "https://open-meteo.com" + lat + "&longitude=" + lon + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto";
+  fetch(url)
+    .then(function(r) {
+      if (!r.ok) throw new Error("HTTP_" + r.status);
+      return r.json();
+    })
     .then(function(d) {
       var code = d.daily.weather_code.at(0);
       var max = Math.round(d.daily.temperature_2m_max.at(0));
       var min = Math.round(d.daily.temperature_2m_min.at(0));
       var pop = d.daily.precipitation_probability_max.at(0);
-      box.textContent = city.name + "：" + (wMap[code] || "🌤 晴れ") + "　最高 " + max + "℃ / 最低 " + min + "℃（降水 " + pop + "%）";
+      box.textContent = cname + "：" + (wMap[code] || "🌤 晴れ") + "　最高 " + max + "℃ / 最低 " + min + "℃（降水 " + pop + "%）";
     })
-    .catch(function() {
-      box.textContent = city.name + "：天気を取得できませんでした";
+    .catch(function(err) {
+      box.textContent = cname + "：取得エラー(" + err.message + ")";
     });
 }
  
