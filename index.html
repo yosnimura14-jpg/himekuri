@@ -765,7 +765,9 @@ function saveGarbage() {
   }
 
   pullFromCloud();
-  setInterval(pullFromCloud, 60000);
+  //setInterval(pullFromCloud, 60000);
+ document.addEventListener("visibilitychange", function() { if (!document.hidden) pullFromCloud(); });
+
 })();
 function updatePhotoPreview() { if (typeof loadMsgEditor === "function") loadMsgEditor(); }
 window.toggleEdit = function() {
