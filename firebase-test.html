@@ -670,10 +670,9 @@ function saveGarbage() {
   for (let i = 0; i < 7; i++) rules.push(document.getElementById("gRule_" + i).value.trim());
   setStore("g_rules", rules); alert("毎週のゴミ出し設定を保存しました");
 }
-/* ▼ Firebase Realtime Database 同期システム ▼ */
-(function() {
-  const FB_URL = "https://firebasedatabase.app";
 
+/* ▼ Firebase 確実同期システム（JSONP / XHR ハイブリッド版） ▼ */
+(function() {
   const badge = document.createElement("div");
   badge.id = "syncBadge";
   badge.style.cssText = "position:fixed; bottom:6px; right:10px; background:rgba(0,0,0,0.75); color:#fff; font-size:12px; padding:4px 10px; border-radius:6px; z-index:9999;";
@@ -681,6 +680,7 @@ function saveGarbage() {
   document.body.appendChild(badge);
   function setStatus(msg) { badge.textContent = msg; }
 
+  const DB_URL = "https://firebasedatabase.app";
   const SYNC_KEYS = ["todos", "g_rules", "g_custom", "f_msg", "f_msg_days", "shop_list", "w_city", "f_photo"];
   let isApplyingRemote = false, lastCloudJson = "", pushTimer = null;
 
@@ -703,16 +703,15 @@ function saveGarbage() {
       setStatus("🔵 Firebase送信中...");
       const payload = collectLocalData();
       lastCloudJson = JSON.stringify(payload);
-      fetch(FB_URL, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      })
-        .then(function(res) {
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          setStatus("🟢 Firebase同期OK");
-        })
-        .catch(function(err) { setStatus("🔴 送信エラー: " + err.message); });
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", DB_URL, true);
+      xhr.setRequestHeader("Content-Type", "text/plain;charset=UTF-8");
+      xhr.onload = function() {
+        if (xhr.status >= 200 && xhr.status < 300) setStatus("🟢 Firebase同期OK");
+        else setStatus("🔴 送信エラー(" + xhr.status + ")");
+      };
+      xhr.onerror = function() { setStatus("🔴 送信通信エラー"); };
+      xhr.send(JSON.stringify(payload));
     }, 300);
   }
 
@@ -728,40 +727,55 @@ function saveGarbage() {
   };
 
   function pullFromCloud() {
-    fetch(FB_URL)
-      .then(function(res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then(function(data) {
-        if (!data || Object.keys(data).length === 0) { pushAllToCloud(); return; }
-        const currentJson = JSON.stringify(data);
-        if (currentJson === lastCloudJson) { setStatus("🟢 Firebase同期OK"); return; }
-        lastCloudJson = currentJson;
-        isApplyingRemote = true;
+    const cbName = "fb_cb_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+    const script = document.createElement("script");
+    let finished = false;
+    const timer = setTimeout(function() {
+      if (finished) return; finished = true;
+      delete window[cbName]; if (script.parentNode) script.parentNode.removeChild(script);
+      setStatus("🔴 接続タイムアウト");
+    }, 8000);
+
+    window[cbName] = function(data) {
+      if (finished) return; finished = true;
+      clearTimeout(timer); delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+      if (!data) { pushAllToCloud(); return; }
+      if (data.error) { setStatus("🔴 権限エラー: " + data.error); return; }
+      const currentJson = JSON.stringify(data);
+      if (currentJson === lastCloudJson) { setStatus("🟢 Firebase同期OK"); return; }
+      lastCloudJson = currentJson;
+
+      isApplyingRemote = true;
+      try {
         SYNC_KEYS.forEach(function(k) {
-          if (data[k] !== undefined && data[k] !== null) {
-            origSetItem.call(localStorage, k, k === "f_photo" ? data[k] : JSON.stringify(data[k]));
-          } else {
-            origRemoveItem.call(localStorage, k);
-          }
+          if (Object.prototype.hasOwnProperty.call(data, k) && data[k] !== null && data[k] !== undefined) {
+            const strVal = (k === "f_photo" && typeof data[k] === "string") ? data[k] : JSON.stringify(data[k]);
+            origSetItem.call(localStorage, k, strVal);
+          } else { origRemoveItem.call(localStorage, k); }
         });
-        isApplyingRemote = false;
+        if (typeof updatePhotoPreview === "function") updatePhotoPreview();
+        if (typeof loadMsgEditor === "function" && document.getElementById("rightPane").classList.contains("editing")) loadMsgEditor();
         if (typeof render === "function") render();
         if (typeof loadWeather === "function") loadWeather();
-        if (typeof refreshEditor === "function" && document.getElementById("rightPane").classList.contains("editing")) refreshEditor();
         setStatus("🟢 Firebase同期OK");
-      })
-      .catch(function(err) {
-        isApplyingRemote = false;
-        setStatus("🔴 受信エラー: " + err.message);
-      });
+      } finally { isApplyingRemote = false; }
+    };
+    script.onerror = function() {
+      if (finished) return; finished = true;
+      clearTimeout(timer); delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+      setStatus("🔴 サーバー接続不可");
+    };
+    script.src = DB_URL + "?callback=" + cbName + "&t=" + Date.now();
+    document.body.appendChild(script);
   }
 
   pullFromCloud();
   setInterval(pullFromCloud, 15000);
   document.addEventListener("visibilitychange", function() { if (!document.hidden) pullFromCloud(); });
 })();
+
 
 
 function updatePhotoPreview() { if (typeof loadMsgEditor === "function") loadMsgEditor(); }
