@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="おうち日めくり" />
+<title>おうち日めくり</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Meiryo", "Hiragino Kaku Gothic ProN", sans-serif;
+    background: #f0f4f8; color: #111827;
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .top-header {
+    background: #1e3a8a; color: #ffffff;
+    height: 40vh; min-height: 230px; padding: 0 2.5vw;
+    display: flex; justify-content: space-between; align-items: center; gap: 1.5vw;
+    flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+  }
+  #realTodayBar {
+    width: 34%; flex-shrink: 0; text-align: center;
+    background: rgba(255,255,255,0.14); padding: 0.9rem 1rem; border-radius: 16px;
+    font-size: clamp(1.4rem, 2.2vw, 2.2rem); font-weight: 900; line-height: 1.25;
+  }
+  #realTodayBar .big-today-date {
+    display: block; font-size: clamp(2.3rem, 3.8vw, 3.8rem);
+    font-weight: 900; color: #ffffff; margin: 0.15rem 0;
+  }
+  .clock-box {
+    flex: 1; display: flex; justify-content: center; align-items: center; gap: 1.2rem;
+    background: rgba(0,0,0,0.22); padding: 0.6rem 1.5rem; border-radius: 20px;
+    white-space: nowrap;
+  }
+  #ampm { font-size: clamp(2.4rem, 3.8vw, 3.8rem); font-weight: 900; color: #fde047; }
+  #clock {
+    font-size: clamp(6rem, 11.5vw, 11.5rem); font-weight: 900;
+    letter-spacing: 0.02em; line-height: 1; font-variant-numeric: tabular-nums;
+  }
+  .main-split { flex: 1; display: flex; min-height: 0; }
+  .left {
+    width: 42%; background: #ffffff; border-right: 2px solid #cbd5e1;
+    padding: 1.8rem 2vw 1.2rem;
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    text-align: center;
+  }
+  #ym { font-size: clamp(1.3rem, 2.1vw, 1.9rem); font-weight: bold; color: #374151; }
+  #day { font-size: clamp(4.5rem, 9vw, 8rem); font-weight: 900; line-height: 1; margin: 0.1rem 0; }
+  #week { font-size: clamp(1.6rem, 2.6vw, 2.4rem); font-weight: 900; }
+  .sun { color: #dc2626; } .sat { color: #2563eb; }
+  .meta-row { display: flex; gap: 0.8rem; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .badge-rokuyo { background: #f3f4f6; border: 1px solid #d1d5db; padding: 0.25rem 0.9rem; border-radius: 999px; font-size: 1.2rem; font-weight: bold; }
+  .badge-holiday { background: #fee2e2; color: #b91c1c; padding: 0.25rem 0.9rem; border-radius: 999px; font-size: 1.2rem; font-weight: bold; }
+  .weather-box {
+    width: 100%; background: #eff6ff; border: 2px solid #bfdbfe; border-radius: 14px;
+    padding: 0.75rem 1rem; font-size: clamp(1.1rem, 1.7vw, 1.5rem); font-weight: bold; color: #1e3a8a;
+  }
+  .nav-btns { width: 100%; display: flex; gap: 0.7rem; }
+  .nav-btns button {
+    flex: 1; padding: 0.85rem 0.5rem; font-size: 1.25rem; font-weight: bold;
+    border: 2px solid #cbd5e1; border-radius: 12px; background: #ffffff; cursor: pointer;
+  }
+  .nav-btns button.today-btn { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+  .right {
+    flex: 1; padding: 0.9rem 2vw 1rem;
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .right .top-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0; padding-bottom: 0.8rem;
+  }
+  .tabs { display: flex; gap: 0.5rem; background: #e2e8f0; padding: 0.35rem; border-radius: 12px; }
+  .tabs button {
+    padding: 0.6rem 1.3rem; font-size: 1.2rem; font-weight: bold;
+    border: none; border-radius: 9px; background: transparent; color: #475569; cursor: pointer;
+  }
+  .tabs button.active { background: #ffffff; color: #1e3a8a; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+  .edit-toggle {
+    padding: 0.65rem 1.2rem; font-size: 1.15rem; font-weight: bold;
+    background: #ffffff; border: 2px solid #94a3b8; border-radius: 10px; cursor: pointer;
+  }
+  #mainContent { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.75rem; overflow-y: auto; }
+  .right.editing #mainContent { display: none !important; }
+  .editor { display: none; flex-direction: column; gap: 1.3rem; padding-bottom: 2rem; overflow-y: auto; }
+  .right.editing .editor { display: flex; }
+
+  .card { background: #ffffff; border-radius: 14px; padding: 0.9rem 1.2rem; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+  .sec-title { font-size: 1.2rem; font-weight: 900; color: #1e3a8a; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem; }
+  .garbage-banner { background: #fef3c7; border: 2px solid #f59e0b; color: #92400e; padding: 0.6rem 1rem; border-radius: 12px; font-size: 1.35rem; font-weight: 900; }
+  .msg-wrap { display: flex; gap: 1rem; align-items: center; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 0.9rem 1.2rem; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+  .msg-photo { max-width: 130px; max-height: 110px; border-radius: 10px; object-fit: cover; border: 1px solid #cbd5e1; flex-shrink: 0; }
+  .msg-text { font-size: 1.35rem; font-weight: bold; color: #1f2937; line-height: 1.4; }
+  .todo-card-top { border: 2px solid #2563eb; background: #ffffff; }
+  .todo-card-top .sec-title { font-size: 1.35rem; color: #1d4ed8; }
+  .todo-card-top .todo-item { font-size: 1.55rem; color: #111827; }
+  .msg-text { font-size: 1.45rem; font-weight: bold; color: #881337; line-height: 1.4; }
+  .todo-item { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px dashed #e5e7eb; font-size: 1.4rem; font-weight: bold; }
+  .todo-item:last-child { border-bottom: none; }
+  .del-btn { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 0.35rem 0.8rem; border-radius: 8px; font-size: 1.05rem; font-weight: bold; cursor: pointer; }
+
+  .shop-list { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .shop-item {
+    display: inline-flex; align-items: center; padding: 0.55rem 1rem; border-radius: 10px;
+    background: #ecfdf5; border: 2px solid #10b981; color: #065f46;
+    font-size: 1.3rem; font-weight: bold; cursor: pointer;
+  }
+  .shop-check {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.5rem; height: 1.5rem; background: #10b981; color: #fff;
+    border-radius: 5px; margin-right: 0.5rem;
+  }
+  .shop-item.done { background: #f3f4f6; border: 1px solid #d1d5db; color: #9ca3af; font-weight: normal; text-decoration: line-through; opacity: 0.75; }
+  .shop-item.done .shop-check { background: #d1d5db; }
+  .shop-item.done .shop-check::after { content: "✔"; font-size: 1rem; }
+
+  .week-row { display: flex; align-items: center; gap: 0.8rem; padding: 0.65rem 0.9rem; background: #fff; border-radius: 10px; border: 1px solid #e2e8f0; font-size: 1.25rem; }
+  .week-row.is-today { border: 2px solid #2563eb; background: #eff6ff; }
+  .month-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+  .month-header button { padding: 0.5rem 1rem; font-size: 1.15rem; font-weight: bold; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
+  .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.35rem; flex: 1; }
+  .m-cell { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.35rem; display: flex; flex-direction: column; cursor: pointer; min-height: 58px; }
+  .m-cell.selected { border: 3px solid #2563eb; background: #eff6ff; }
+  .m-dot { font-size: 0.85rem; color: #1e3a8a; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .edit-sec { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 1.2rem; }
+  .edit-sec h4 { font-size: 1.5rem; color: #1e3a8a; margin-bottom: 0.8rem; }
+  .edit-row { display: flex; gap: 0.8rem; align-items: center; }
+  .edit-row input[type="text"], .edit-row input:not([type]) { flex: 1; font-size: 1.4rem; padding: 0.8rem 1rem; border: 2px solid #cbd5e1; border-radius: 10px; }
+  .edit-sec button { font-size: 1.4rem; padding: 0.8rem 1.3rem; border-radius: 10px; border: none; background: #2563eb; color: #fff; font-weight: bold; cursor: pointer; white-space: nowrap; }
+  .edit-sec button.sub-btn { background: #64748b; }
+  .edit-sec label { font-size: 1.35rem; display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+  .edit-sec input[type="radio"] { width: 1.4rem; height: 1.4rem; }
+  .g-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8rem; }
+  .g-grid label { flex-direction: column; align-items: flex-start; font-weight: bold; }
+  .g-grid input { width: 100%; font-size: 1.35rem; padding: 0.65rem 0.9rem; border: 2px solid #cbd5e1; border-radius: 8px; }
+  /* スマホ・小型画面用の自動レイアウト調整（レスポンシブ） */
+  @media (max-width: 900px), (max-height: 550px) {
+    body {
+      height: auto;
+      min-height: 100vh;
+      overflow-y: auto;
+    }
+    .top-header {
+      height: auto;
+      min-height: 0;
+      padding: 0.7rem 1rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    #realTodayBar {
+      width: 100%;
+      font-size: 1.15rem;
+      padding: 0.45rem 0.6rem;
+    }
+    #realTodayBar .big-today-date {
+      display: inline;
+      font-size: 1.4rem;
+      margin: 0 0.25rem;
+    }
+    .clock-box {
+      width: 100%;
+      padding: 0.4rem 0.8rem;
+      gap: 0.6rem;
+    }
+    #ampm { font-size: 1.5rem; }
+    #clock { font-size: 3.4rem; }
+    .main-split {
+      flex-direction: column;
+      flex: none;
+    }
+    .left {
+      width: 100%;
+      border-right: none;
+      border-bottom: 2px solid #cbd5e1;
+      padding: 1rem;
+      gap: 0.5rem;
+    }
+    #day { font-size: 4.5rem; }
+    .right {
+      width: 100%;
+      padding: 0.8rem 1rem 3rem;
+      flex: none;
+    }
+    .right .top-bar {
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .tabs button, .edit-toggle {
+      padding: 0.5rem 0.85rem;
+      font-size: 1rem;
+      white-space: nowrap;
+    }
+    #mainContent, .editor {
+      overflow-y: visible;
+    }
+  }
+  /* 午前/午後を白色に変更 */
+  #ampm { color: #ffffff !important; }
+  /* 午前/午後を白色に変更 */
+  #ampm { color: #ffffff !important; }
+
+  /* 〇日後表示バッジ */
+  .diff-badge {
+    background: #fef08a; color: #854d0e; border: 2px solid #facc15;
+    padding: 0.25rem 0.9rem; border-radius: 999px; font-size: 1.15rem; font-weight: 900;
+  }
+
+  /* 1か月カレンダーの枠が文字数で伸縮しないように完全固定 */
+  .month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  }
+  .m-cell {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .m-trash {
+    font-size: 0.78rem; color: #b45309; font-weight: bold;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  /* スマホ編集画面の入力欄・ボタンのはみ出し防止 */
+  @media (max-width: 900px) {
+   .nav-btns button {
+      font-size: 1rem;
+      padding: 0.75rem 0.25rem;
+      white-space: nowrap;
+    }
+   .edit-sec {
+      padding: 0.9rem;
+    }
+    .edit-sec h4 {
+      font-size: 1.2rem;
+    }
+    .edit-row {
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .edit-row input[type="text"],
+    .edit-row input:not([type]) {
+      width: 100%;
+      flex: 1 1 100%;
+      min-width: 0;
+      font-size: 1.15rem;
+      padding: 0.65rem 0.8rem;
+    }
+    .edit-sec button {
+      font-size: 1.15rem;
+      padding: 0.65rem 1.1rem;
+    }
+    .edit-row input[type="file"] {
+      width: 100%;
+      font-size: 1rem !important;
+    }
+    .g-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+ 
+<body>
+  <header class="top-header">
+    <div id="realTodayBar">今日は<span class="big-today-date">--月--日(-)</span>です</div>
+    <div class="clock-box">
+      <span id="ampm">午前</span>
+      <span id="clock">00:00</span>
+    </div>
+  </header>
+
+  <main class="main-split">
+    <section class="left">
+      <div id="diffBadge" class="diff-badge" style="display:none;"></div>
+      <div id="ym">----年 --月</div>
+      <div id="day">--</div>
+      <div id="week">-曜日</div>
+      <div class="meta-row">
+        <span class="badge-rokuyo" id="rokuyo">--</span>
+        <span class="badge-holiday" id="holiday" style="display:none;"></span>
+      </div>
+      <div class="weather-box" id="weatherBox">天気を取得中...</div>
+      <div class="nav-btns">
+        <button onclick="moveDay(-1)">◀ 前の日</button>
+        <button class="today-btn" onclick="resetToday()">今日に戻る</button>
+        <button onclick="moveDay(1)">次の日 ▶</button>
+      </div>
+    </section>
+
+    <section class="right" id="rightPane">
+      <div class="top-bar">
+        <div class="tabs">
+          <button id="tabDay" class="active" onclick="setView('day')">日めくり</button>
+          <button id="tabWeek" onclick="setView('week')">1週間</button>
+          <button id="tabMonth" onclick="setView('month')">1ヶ月</button>
+        </div>
+        <button class="edit-toggle" id="toggleEditBtn" onclick="toggleEdit()">家族用編集</button>
+      </div>
+
+      <div id="mainContent"></div>
+
+      <div class="editor">
+        <div class="edit-sec">
+          <h4>📅 <span id="editTargetLabel"></span> の予定</h4>
+          <div class="edit-row">
+            <input id="todoInput" placeholder="例：10:00 病院に行く" />
+            <button onclick="addTodo()">追加</button>
+          </div>
+          <div id="editTodoList" style="margin-top:0.8rem; display:flex; flex-direction:column; gap:0.5rem;"></div>
+        </div>
+
+        <div class="edit-sec">
+          <h4>🗑 この日だけのゴミ出し変更（お正月休みなど）</h4>
+          <div class="edit-row">
+            <input id="dayGarbageInput" placeholder="「休み」または「資源ごみ」など（空欄で通常通り）" />
+            <button onclick="saveDayGarbage()">反映</button>
+          </div>
+        </div>
+
+        <div class="edit-sec">
+          <h4>💌 家族からの伝言（日別・共通）</h4>
+          <div style="margin-bottom:0.6rem; display:flex; gap:1.2rem;">
+            <label><input type="radio" name="msgMode" value="day" checked onchange="loadMsgEditor()"> この日だけの伝言</label>
+            <label><input type="radio" name="msgMode" value="default" onchange="loadMsgEditor()"> いつもの共通伝言</label>
+          </div>
+          <div class="edit-row">
+            <input id="msgInput" placeholder="伝言を入力してください" />
+            <button onclick="saveMsg()">保存</button>
+          </div>
+          <div class="edit-row" style="margin-top:0.7rem; flex-wrap:wrap;">
+            <input type="file" id="photoFileInput" accept="image/jpeg,image/png,image/gif,image/webp,image/*" onchange="handlePhoto(this)" style="font-size:1.2rem;" />
+            <button type="button" class="sub-btn" onclick="clearPhoto()">写真を消す</button>
+            <span id="photoStatus" style="font-size:1.2rem; font-weight:bold; color:#059669;"></span>
+          </div>
+          <div id="photoPreviewBox" style="margin-top:0.5rem;"></div>
+        </div>
+
+        <div class="edit-sec">
+          <h4>🛒 買い物メモの追加</h4>
+          <div class="edit-row">
+            <input id="shopInput" placeholder="例：牛乳、食パン" />
+            <button onclick="addShop()">追加</button>
+          </div>
+          <div id="editShopList" style="margin-top:0.8rem; display:flex; flex-direction:column; gap:0.5rem;"></div>
+        </div>
+
+        <div class="edit-sec">
+          <h4>🗓 毎週のゴミ出し基本設定</h4>
+          <div id="garbageInputs" class="g-grid"></div>
+          <div style="margin-top:0.7rem; text-align:right;">
+            <button onclick="saveGarbage()">曜日設定を保存</button>
+          </div>
+        </div>
+
+        <div class="edit-sec">
+          <h4>🌤 天気予報の地域（現在：<span id="currentCityLabel"></span>）</h4>
+          <div class="edit-row">
+            <input id="cityInput" placeholder="市区町村名（例：玉村町、高崎市）" />
+            <button onclick="searchCity()">地域変更</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+<script>
+ const weeks = ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"];
+const shortWeeks = ["日", "月", "火", "水", "木", "金", "土"];
+const rokuyos = ["大安", "赤口", "先勝", "友引", "先負", "仏滅"];
+const defaultGarbage = ["", "燃えるごみ", "", "プラスチック・缶", "燃えるごみ", "古紙・ペットボトル", ""];
+let offsetDays = 0, viewMode = "day", monthCursor = new Date(), idleTimer = null;
+let weatherDaily = null;
+
+function getStore(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
+function setStore(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function dateKey(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function getTargetDate() { const d = new Date(); d.setDate(d.getDate() + offsetDays); return d; }
+
+function getRokuyo(d) {
+  try {
+    const parts = new Intl.DateTimeFormat("ja-JP-u-ca-chinese", { month: "numeric", day: "numeric" }).formatToParts(d);
+    const m = parseInt(parts.find(p => p.type === "month").value, 10);
+    const day = parseInt(parts.find(p => p.type === "day").value, 10);
+    return rokuyos.at((m + day) % 6);
+  } catch (e) { return rokuyos.at((d.getMonth() + d.getDate()) % 6); }
+}
+function getWareki(y) { return y >= 2019 ? "令和" + (y === 2019 ? "元" : (y - 2018)) + "年" : y + "年"; }
+function getHoliday(d) {
+  const m = d.getMonth() + 1, day = d.getDate(), w = d.getDay(), nth = Math.floor((day - 1) / 7) + 1;
+  const fixed = { "1-1":"元日", "2-11":"建国記念の日", "2-23":"天皇誕生日", "4-29":"昭和の日", "5-3":"憲法記念日", "5-4":"みどりの日", "5-5":"こどもの日", "8-11":"山の日", "11-3":"文化の日", "11-23":"勤労感謝の日" };
+  if (fixed[m + "-" + day]) return fixed[m + "-" + day];
+  if (m === 1 && w === 1 && nth === 2) return "成人の日";
+  if (m === 7 && w === 1 && nth === 3) return "海の日";
+  if (m === 9 && w === 1 && nth === 3) return "敬老の日";
+  if (m === 10 && w === 1 && nth === 2) return "スポーツの日";
+  return "";
+}
+function getGarbageForDate(d) {
+  const custom = getStore("g_custom", {}), k = dateKey(d);
+  if (Object.prototype.hasOwnProperty.call(custom, k)) return custom[k] === "休み" || custom[k] === "なし" ? "" : custom[k];
+  const rules = getStore("g_rules", defaultGarbage), rule = rules.at(d.getDay()) || "";
+  if (!rule) return "";
+  if (rule.indexOf(":") !== -1) {
+    const sp = rule.split(":"), nth = Math.floor((d.getDate() - 1) / 7) + 1;
+    return sp.at(1).split(",").map(Number).indexOf(nth) !== -1 ? sp.at(0) : "";
+  }
+  return rule;
+}
+function getDiffText() {
+  if (offsetDays === 0) return "";
+  if (offsetDays === 1) return "明日を表示しています";
+  if (offsetDays === -1) return "昨日を表示しています";
+  return offsetDays > 0 ? offsetDays + "日後を表示しています" : Math.abs(offsetDays) + "日前を表示しています";
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+
+function updateClock() {
+  const now = new Date(), h = now.getHours(), m = String(now.getMinutes()).padStart(2, "0");
+  document.getElementById("ampm").textContent = h < 12 ? "午前" : "午後";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  document.getElementById("clock").textContent = h12 + ":" + m;
+  const realStr = (now.getMonth() + 1) + "月" + now.getDate() + "日(" + shortWeeks.at(now.getDay()) + ")";
+  document.getElementById("realTodayBar").innerHTML = '今日は<span class="big-today-date">' + realStr + '</span>です';
+}
+function updateWeatherDisplay() {
+  const city = getStore("w_city", { name: "群馬県玉村町", lat: 36.30, lon: 139.11 });
+  const cname = (city && city.name) || "群馬県玉村町";
+  const box = document.getElementById("weatherBox");
+  if (!box || !weatherDaily || !weatherDaily.time) return;
+  const t = getTargetDate();
+  const key = dateKey(t);
+  const idx = weatherDaily.time.indexOf(key);
+  const dLabel = offsetDays === 0 ? "" : "（" + (t.getMonth() + 1) + "/" + t.getDate() + "）";
+  if (idx === -1) {
+    box.innerHTML = '<div style="font-size:1.1rem; color:#475569;">📍 ' + esc(cname + dLabel) + '</div><div>予報データなし（16日先まで対応）</div>';
+    return;
+  }
+  const wMap = { 0:"☀️ 快晴", 1:"🌤️ 晴れ", 2:"⛅ 晴れ時々くもり", 3:"☁️ くもり", 45:"🌫️ 霧", 48:"🌫️ 霧", 51:"🌦️ 小雨", 53:"🌦️ 雨", 55:"☔ 雨", 61:"☔ 雨", 63:"☔ 雨", 65:"☔ 大雨", 71:"⛄ 雪", 73:"⛄ 雪", 75:"⛄ 大雪", 80:"🌦️ にわか雨", 81:"☔ にわか雨", 95:"⚡ 雷雨" };
+  const code = weatherDaily.weather_code.at(idx);
+  const max = Math.round(weatherDaily.temperature_2m_max.at(idx));
+  const min = Math.round(weatherDaily.temperature_2m_min.at(idx));
+  const pop = weatherDaily.precipitation_probability_max.at(idx);
+  const wText = wMap[code] || "🌤️ 晴れ";
+  box.innerHTML =
+    '<div style="font-size:1.05rem; color:#334155; margin-bottom:0.2rem;">📍 ' + esc(cname + dLabel) + '</div>' +
+    '<div style="font-size:1.55rem; font-weight:900; color:#1e3a8a; margin-bottom:0.25rem;">' + wText + '</div>' +
+    '<div style="font-size:1.25rem; font-weight:900;">' +
+      '<span style="color:#dc2626;">🌡️ 最高 ' + max + '℃</span> ／ ' +
+      '<span style="color:#2563eb;"> 最低 ' + min + '℃</span>' +
+      '<span style="color:#0369a1; font-size:1.1rem; margin-left:0.4rem;">💧降水 ' + pop + '%</span>' +
+    '</div>';
+}
+
+function loadWeather() {
+  const city = getStore("w_city", { name: "群馬県玉村町", lat: 36.30, lon: 139.11 });
+  const lat = (city && Number(city.lat)) || 36.30;
+  const lon = (city && Number(city.lon)) || 139.11;
+  const cname = (city && city.name) || "群馬県玉村町";
+  const lbl = document.getElementById("currentCityLabel");
+  if (lbl) lbl.textContent = cname;
+  const box = document.getElementById("weatherBox");
+  const host = "https://" + "api." + "open-meteo.com";
+  const path = "/v1/" + "forecast?latitude=";
+  const url = host + path + lat + "&longitude=" + lon + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=16&timezone=Asia%2FTokyo";
+  const xhr = new XMLHttpRequest();
+  xhr.open("GET", url, true);
+  xhr.onload = function() {
+    if (xhr.status >= 200 && xhr.status < 300) {
+      const d = JSON.parse(xhr.responseText);
+      weatherDaily = d.daily;
+      updateWeatherDisplay();
+    } else { box.textContent = cname + "：取得エラー(" + xhr.status + ")"; }
+  };
+  xhr.onerror = function() { box.textContent = cname + "：通信エラー"; };
+  xhr.send();
+}
+
+function searchCity() {
+  const q = document.getElementById("cityInput").value.trim();
+  if (!q) return;
+  const geoUrl = "https://" + "geocoding-api." + "open-meteo.com" + "/v1/" + "search?name=" + encodeURIComponent(q) + "&count=1&language=ja&format=json";
+  fetch(geoUrl).then(r => r.json()).then(d => {
+    if (d.results && d.results.at(0)) {
+      const item = d.results.at(0);
+      setStore("w_city", { name: item.name, lat: item.latitude, lon: item.longitude });
+      loadWeather();
+      alert("地域を「" + item.name + "」に変更しました");
+    } else { alert("地域が見つかりませんでした"); }
+  });
+}
+function moveDay(n) { offsetDays += n; monthCursor = getTargetDate(); render(); }
+function resetToday() { offsetDays = 0; monthCursor = new Date(); render(); }
+function setView(m) {
+  viewMode = m;
+  document.getElementById("tabDay").classList.toggle("active", m === "day");
+  document.getElementById("tabWeek").classList.toggle("active", m === "week");
+  document.getElementById("tabMonth").classList.toggle("active", m === "month");
+  render();
+}
+function moveMonth(n) { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + n, 1); render(); }
+function selectDate(y, m, day) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const sel = new Date(y, m, day); sel.setHours(0,0,0,0);
+  offsetDays = Math.round((sel - today) / 86400000);
+  monthCursor = new Date(y, m, day);
+  setView("day");
+}
+
+function render() {
+  const t = getTargetDate(), w = t.getDay(), hol = getHoliday(t);
+  const cls = (w === 0 || hol) ? "sun" : (w === 6 ? "sat" : "");
+  document.getElementById("ym").textContent = getWareki(t.getFullYear()) + "（" + t.getFullYear() + "年）" + (t.getMonth() + 1) + "月";
+  const dayEl = document.getElementById("day"); dayEl.textContent = t.getDate(); dayEl.className = cls;
+  const wkEl = document.getElementById("week"); wkEl.textContent = weeks.at(w); wkEl.className = cls;
+  document.getElementById("rokuyo").textContent = getRokuyo(t);
+  const holEl = document.getElementById("holiday");
+  if (hol) { holEl.textContent = hol; holEl.style.display = "inline-block"; } else { holEl.style.display = "none"; }
+  const diffEl = document.getElementById("diffBadge");
+  const diffTxt = getDiffText();
+  if (diffTxt) { diffEl.textContent = diffTxt; diffEl.style.display = "inline-block"; } else { diffEl.style.display = "none"; }
+
+  updateWeatherDisplay();
+  const main = document.getElementById("mainContent");
+  const todos = getStore("todos", {}), k = dateKey(t);
+
+  if (viewMode === "day") {
+    let html = "";
+    const list = todos[k] || [];
+    html += '<div class="card todo-card-top"><div class="sec-title">📅 今日の予定</div>';
+    if (list.length === 0) html += '<div style="color:#6b7280; font-size:1.3rem;">予定はありません</div>';
+    else list.forEach(item => { html += '<div class="todo-item"><span>・' + esc(item) + '</span></div>'; });
+    html += '</div>';
+
+    const g = getGarbageForDate(t);
+    html += '<div class="garbage-banner">🗑 ゴミ出し：' + (g ? esc(g) : "本日はありません") + '</div>';
+
+    const dayMsgs = getStore("f_msg_days", {});
+    const msg = Object.prototype.hasOwnProperty.call(dayMsgs, k) ? dayMsgs[k] : getStore("f_msg", "");
+    const photo = localStorage.getItem("f_photo") || "";
+    if (msg || photo) {
+      html += '<div class="msg-wrap">';
+      if (photo) html += '<img class="msg-photo" src="' + photo + '" />';
+      html += '<div class="msg-text">💌 ' + esc(msg || "") + '</div></div>';
+    }
+
+    const shops = getStore("shop_list", []);
+    if (shops.length > 0) {
+      html += '<div class="card"><div class="sec-title">🛒 買い物メモ（タップでチェック）</div><div class="shop-list">';
+      shops.forEach((s, i) => {
+        html += '<div class="shop-item' + (s.done ? ' done' : '') + '" onclick="toggleShop(' + i + ')"><span class="shop-check"></span>' + esc(s.text) + '</div>';
+      });
+      html += '</div></div>';
+    }
+    main.innerHTML = html;
+   } else if (viewMode === "week") {
+    let html = "";
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(t); d.setDate(t.getDate() + i);
+      const dw = d.getDay(), dHol = getHoliday(d);
+      const dCls = (dw === 0 || dHol) ? "sun" : (dw === 6 ? "sat" : "");
+      const dk = dateKey(d), dTodos = todos[dk] || [], dG = getGarbageForDate(d);
+      html += '<div class="week-row' + (i === 0 ? ' is-today' : '') + '" onclick="selectDate(' + d.getFullYear() + ',' + d.getMonth() + ',' + d.getDate() + ')" style="cursor:pointer;">';
+      html += '<div class="' + dCls + '" style="width:7.5rem; font-weight:900; flex-shrink:0;">' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + shortWeeks.at(dw) + ')</div>';
+      html += '<div style="flex:1; min-width:0;">';
+      if (dG) html += '<span style="background:#fef3c7; color:#92400e; padding:0.15rem 0.5rem; border-radius:6px; font-size:1rem; font-weight:bold; margin-right:0.5rem;">🗑' + esc(dG) + '</span>';
+      html += '<span style="font-weight:bold;">' + (dTodos.length ? dTodos.map(esc).join(" / ") : "予定なし") + '</span>';
+      html += '</div></div>';
+    }
+    main.innerHTML = html;
+  } else {
+    const y = monthCursor.getFullYear(), m = monthCursor.getMonth();
+    const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
+    let html = '<div class="month-header"><button onclick="moveMonth(-1)">◀ 前月</button><strong style="font-size:1.35rem;">' + y + '年 ' + (m + 1) + '月</strong><button onclick="moveMonth(1)">翌月 ▶</button></div>';
+    html += '<div class="month-grid">';
+    shortWeeks.forEach((sw, idx) => {
+      const hCls = idx === 0 ? "sun" : (idx === 6 ? "sat" : "");
+      html += '<div class="' + hCls + '" style="text-align:center; font-weight:900; padding-bottom:0.2rem;">' + sw + '</div>';
+    });
+    for (let i = 0; i < first.getDay(); i++) html += '<div></div>';
+    for (let day = 1; day <= last.getDate(); day++) {
+      const d = new Date(y, m, day), dw = d.getDay(), dHol = getHoliday(d);
+      const dCls = (dw === 0 || dHol) ? "sun" : (dw === 6 ? "sat" : "");
+      const dk = dateKey(d), dTodos = todos[dk] || [], dG = getGarbageForDate(d);
+      const isSel = dk === k;
+      html += '<div class="m-cell' + (isSel ? ' selected' : '') + '" onclick="selectDate(' + y + ',' + m + ',' + day + ')">';
+      html += '<div class="' + dCls + '" style="font-weight:900;">' + day + '</div>';
+      if (dG) html += '<div class="m-trash">🗑' + esc(dG) + '</div>';
+      if (dTodos.length) html += '<div class="m-dot">・' + esc(dTodos.at(0)) + '</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+    main.innerHTML = html;
+  }
+}
+function toggleEdit() {
+  const pane = document.getElementById("rightPane");
+  const isEd = pane.classList.toggle("editing");
+  document.getElementById("toggleEditBtn").textContent = isEd ? "カレンダーに戻る" : "家族用編集";
+  if (isEd) refreshEditor(); else render();
+}
+function refreshEditor() {
+  const t = getTargetDate(), k = dateKey(t);
+  document.getElementById("editTargetLabel").textContent = (t.getMonth() + 1) + "月" + t.getDate() + "日(" + shortWeeks.at(t.getDay()) + ")";
+  const todos = getStore("todos", {}), list = todos[k] || [];
+  document.getElementById("editTodoList").innerHTML = list.map((item, i) => '<div class="todo-item"><span>' + esc(item) + '</span><button class="del-btn" onclick="delTodo(' + i + ')">削除</button></div>').join("");
+  const custom = getStore("g_custom", {});
+  document.getElementById("dayGarbageInput").value = custom[k] || "";
+  loadMsgEditor();
+  const shops = getStore("shop_list", []);
+  document.getElementById("editShopList").innerHTML = shops.map((s, i) => '<div class="todo-item"><span>' + esc(s.text) + '</span><button class="del-btn" onclick="delShop(' + i + ')">削除</button></div>').join("");
+  const rules = getStore("g_rules", defaultGarbage);
+  document.getElementById("garbageInputs").innerHTML = shortWeeks.map((sw, i) => '<label>' + sw + '曜日<input id="gRule_' + i + '" value="' + esc(rules.at(i) || "") + '" placeholder="なし" /></label>').join("");
+  const city = getStore("w_city", { name: "群馬県玉村町" });
+  document.getElementById("currentCityLabel").textContent = city.name;
+}
+function addTodo() {
+  const inp = document.getElementById("todoInput"), v = inp.value.trim(); if (!v) return;
+  const todos = getStore("todos", {}), k = dateKey(getTargetDate());
+  if (!todos[k]) todos[k] = [];
+  todos[k].push(v); setStore("todos", todos); inp.value = ""; refreshEditor();
+}
+function delTodo(i) {
+  const todos = getStore("todos", {}), k = dateKey(getTargetDate());
+  if (todos[k]) { todos[k].splice(i, 1); setStore("todos", todos); refreshEditor(); }
+}
+function saveDayGarbage() {
+  const v = document.getElementById("dayGarbageInput").value.trim(), custom = getStore("g_custom", {}), k = dateKey(getTargetDate());
+  if (v) custom[k] = v; else delete custom[k];
+  setStore("g_custom", custom); alert("この日のゴミ出し設定を反映しました");
+}
+function loadMsgEditor() {
+  const mode = document.querySelector('input[name="msgMode"]:checked').value, k = dateKey(getTargetDate());
+  const dayMsgs = getStore("f_msg_days", {});
+  document.getElementById("msgInput").value = mode === "day" ? (dayMsgs[k] || "") : getStore("f_msg", "");
+  const photo = localStorage.getItem("f_photo") || "";
+  document.getElementById("photoPreviewBox").innerHTML = photo ? '<img src="' + photo + '" style="max-height:90px; border-radius:8px;" />' : "";
+}
+function saveMsg() {
+  const mode = document.querySelector('input[name="msgMode"]:checked').value, v = document.getElementById("msgInput").value.trim();
+  if (mode === "day") { const dayMsgs = getStore("f_msg_days", {}), k = dateKey(getTargetDate()); if (v) dayMsgs[k] = v; else delete dayMsgs[k]; setStore("f_msg_days", dayMsgs); }
+  else { setStore("f_msg", v); }
+  alert("伝言を保存しました");
+}
+function handlePhoto(inp) {
+  const file = inp.files && inp.files.at(0); if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const cvs = document.createElement("canvas"), maxW = 400, scale = Math.min(1, maxW / img.width);
+      cvs.width = img.width * scale; cvs.height = img.height * scale;
+      cvs.getContext("2d").drawImage(img, 0, 0, cvs.width, cvs.height);
+      const dataUrl = cvs.toDataURL("image/jpeg", 0.7);
+      localStorage.setItem("f_photo", dataUrl);
+      document.getElementById("photoStatus").textContent = "写真を保存しました";
+      loadMsgEditor();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearPhoto() { localStorage.removeItem("f_photo"); document.getElementById("photoStatus").textContent = "写真を消しました"; loadMsgEditor(); }
+function addShop() {
+  const inp = document.getElementById("shopInput"), v = inp.value.trim(); if (!v) return;
+  const shops = getStore("shop_list", []); shops.push({ text: v, done: false }); setStore("shop_list", shops); inp.value = ""; refreshEditor();
+}
+function delShop(i) { const shops = getStore("shop_list", []); shops.splice(i, 1); setStore("shop_list", shops); refreshEditor(); }
+function toggleShop(i) { const shops = getStore("shop_list", []); if (shops.at(i)) { shops.at(i).done = !shops.at(i).done; setStore("shop_list", shops); render(); } }
+function saveGarbage() {
+  const rules = [];
+  for (let i = 0; i < 7; i++) rules.push(document.getElementById("gRule_" + i).value.trim());
+  setStore("g_rules", rules); alert("毎週のゴミ出し設定を保存しました");
+}
+/* ▼ Firebase Realtime Database 同期システム ▼ */
+(function() {
+  const FB_URL = "https://firebasedatabase.app";
+
+  const badge = document.createElement("div");
+  badge.id = "syncBadge";
+  badge.style.cssText = "position:fixed; bottom:6px; right:10px; background:rgba(0,0,0,0.75); color:#fff; font-size:12px; padding:4px 10px; border-radius:6px; z-index:9999;";
+  badge.textContent = "🟡 Firebase接続中...";
+  document.body.appendChild(badge);
+  function setStatus(msg) { badge.textContent = msg; }
+
+  const SYNC_KEYS = ["todos", "g_rules", "g_custom", "f_msg", "f_msg_days", "shop_list", "w_city", "f_photo"];
+  let isApplyingRemote = false, lastCloudJson = "", pushTimer = null;
+
+  function collectLocalData() {
+    const obj = { updatedAt: Date.now() };
+    SYNC_KEYS.forEach(function(k) {
+      const raw = localStorage.getItem(k);
+      if (raw !== null) {
+        if (k === "f_photo") obj[k] = raw;
+        else { try { obj[k] = JSON.parse(raw); } catch (e) { obj[k] = raw; } }
+      }
+    });
+    return obj;
+  }
+
+  function pushAllToCloud() {
+    if (isApplyingRemote) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function() {
+      setStatus("🔵 Firebase送信中...");
+      const payload = collectLocalData();
+      lastCloudJson = JSON.stringify(payload);
+      fetch(FB_URL, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          setStatus("🟢 Firebase同期OK");
+        })
+        .catch(function(err) { setStatus("🔴 送信エラー: " + err.message); });
+    }, 300);
+  }
+
+  const origSetItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function(k, v) {
+    origSetItem.call(this, k, v);
+    if (!isApplyingRemote && SYNC_KEYS.indexOf(k) !== -1) pushAllToCloud();
+  };
+  const origRemoveItem = Storage.prototype.removeItem;
+  Storage.prototype.removeItem = function(k) {
+    origRemoveItem.call(this, k);
+    if (!isApplyingRemote && SYNC_KEYS.indexOf(k) !== -1) pushAllToCloud();
+  };
+
+  function pullFromCloud() {
+    fetch(FB_URL)
+      .then(function(res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function(data) {
+        if (!data || Object.keys(data).length === 0) { pushAllToCloud(); return; }
+        const currentJson = JSON.stringify(data);
+        if (currentJson === lastCloudJson) { setStatus("🟢 Firebase同期OK"); return; }
+        lastCloudJson = currentJson;
+        isApplyingRemote = true;
+        SYNC_KEYS.forEach(function(k) {
+          if (data[k] !== undefined && data[k] !== null) {
+            origSetItem.call(localStorage, k, k === "f_photo" ? data[k] : JSON.stringify(data[k]));
+          } else {
+            origRemoveItem.call(localStorage, k);
+          }
+        });
+        isApplyingRemote = false;
+        if (typeof render === "function") render();
+        if (typeof loadWeather === "function") loadWeather();
+        if (typeof refreshEditor === "function" && document.getElementById("rightPane").classList.contains("editing")) refreshEditor();
+        setStatus("🟢 Firebase同期OK");
+      })
+      .catch(function(err) {
+        isApplyingRemote = false;
+        setStatus("🔴 受信エラー: " + err.message);
+      });
+  }
+
+  pullFromCloud();
+  setInterval(pullFromCloud, 15000);
+  document.addEventListener("visibilitychange", function() { if (!document.hidden) pullFromCloud(); });
+})();
+
+
+function updatePhotoPreview() { if (typeof loadMsgEditor === "function") loadMsgEditor(); }
+window.toggleEdit = function() {
+  const pane = document.getElementById("rightPane");
+  if (!pane) return;
+  const isEd = pane.classList.toggle("editing");
+  const btn = document.getElementById("toggleEditBtn");
+  if (btn) btn.textContent = isEd ? "カレンダーに戻る" : "家族用編集";
+  if (isEd && typeof refreshEditor === "function") refreshEditor();
+  else if (typeof render === "function") render();
+};
+updateClock();
+setInterval(updateClock, 1000);
+render();
+loadWeather();
+
+</script>
+</body>
+</html>
