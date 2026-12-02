@@ -671,20 +671,16 @@ function saveGarbage() {
   setStore("g_rules", rules); alert("毎週のゴミ出し設定を保存しました");
 }
 
- /* ▼ JSONBin.io 確実同期システム ▼ */
+/* ▼ Firebase 確実同期システム（シンプルfetch版） ▼ */
 (function() {
-  const BIN_ID = "6b0c2d2275de94618d344545";
-  const MASTER_KEY = "$2a$10$e0p3BdK94iWdNgBv5Y4LDefwqyboSZj0NXE8pfMAzSCS5d9u/wBgW";
-  const BIN_URL = "https://api.jsonbin.io/v3/b/" + BIN_ID;
-
-
   const badge = document.createElement("div");
   badge.id = "syncBadge";
   badge.style.cssText = "position:fixed; bottom:6px; right:10px; background:rgba(0,0,0,0.75); color:#fff; font-size:12px; padding:4px 10px; border-radius:6px; z-index:9999;";
-  badge.textContent = "🟡 同期接続中...";
+  badge.textContent = "🟡 Firebase接続中...";
   document.body.appendChild(badge);
   function setStatus(msg) { badge.textContent = msg; }
 
+  const DB_URL = "https://ouchi-himekuri-default-rtdb" + ".asia-southeast1.firebasedatabase.app" + "/himekuri_data.json";
   const SYNC_KEYS = ["todos", "g_rules", "g_custom", "f_msg", "f_msg_days", "shop_list", "w_city", "f_photo"];
   let isApplyingRemote = false, lastCloudJson = "", pushTimer = null;
 
@@ -704,20 +700,16 @@ function saveGarbage() {
     if (isApplyingRemote) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(function() {
-      setStatus("🔵 送信中...");
+      setStatus("🔵 Firebase送信中...");
       const payload = collectLocalData();
       lastCloudJson = JSON.stringify(payload);
-      fetch(BIN_URL, {
+      fetch(DB_URL, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Master-Key": MASTER_KEY
-        },
         body: JSON.stringify(payload)
       })
         .then(function(res) {
           if (!res.ok) throw new Error("HTTP " + res.status);
-          setStatus("🟢 同期OK");
+          setStatus("🟢 Firebase同期OK");
         })
         .catch(function(err) { setStatus("🔴 送信エラー: " + err.message); });
     }, 300);
@@ -735,19 +727,17 @@ function saveGarbage() {
   };
 
   function pullFromCloud() {
-    fetch(BIN_URL + "/latest", {
-      headers: { "X-Master-Key": MASTER_KEY }
-    })
+    fetch(DB_URL)
       .then(function(res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       })
-      .then(function(json) {
-        const data = json && json.record;
+      .then(function(data) {
         if (!data || Object.keys(data).length === 0) { pushAllToCloud(); return; }
         const currentJson = JSON.stringify(data);
-        if (currentJson === lastCloudJson) { setStatus("🟢 同期OK"); return; }
+        if (currentJson === lastCloudJson) { setStatus("🟢 Firebase同期OK"); return; }
         lastCloudJson = currentJson;
+
         isApplyingRemote = true;
         try {
           SYNC_KEYS.forEach(function(k) {
@@ -756,18 +746,26 @@ function saveGarbage() {
               origSetItem.call(localStorage, k, strVal);
             } else { origRemoveItem.call(localStorage, k); }
           });
-          updatePhotoPreview();
-          if (document.getElementById("rightPane").classList.contains("editing")) loadMsgEditor();
-          render(); loadWeather(); setStatus("🟢 同期OK");
+          if (typeof updatePhotoPreview === "function") updatePhotoPreview();
+          if (typeof loadMsgEditor === "function" && document.getElementById("rightPane").classList.contains("editing")) loadMsgEditor();
+          if (typeof render === "function") render();
+          if (typeof loadWeather === "function") loadWeather();
+          setStatus("🟢 Firebase同期OK");
         } finally { isApplyingRemote = false; }
       })
-      .catch(function(err) { setStatus("🔴 受信エラー: " + err.message); });
+      .catch(function(err) {
+        isApplyingRemote = false;
+        setStatus("🔴 受信エラー: " + err.message);
+      });
   }
 
   pullFromCloud();
- document.addEventListener("visibilitychange", function() { if (!document.hidden) pullFromCloud(); });
-
+  setInterval(pullFromCloud, 15000);
+  document.addEventListener("visibilitychange", function() { if (!document.hidden) pullFromCloud(); });
 })();
+
+
+
 function updatePhotoPreview() { if (typeof loadMsgEditor === "function") loadMsgEditor(); }
 window.toggleEdit = function() {
   const pane = document.getElementById("rightPane");
