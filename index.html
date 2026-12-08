@@ -641,23 +641,30 @@ function saveMsg() {
   alert("伝言を保存しました");
 }
 function handlePhoto(inp) {
-  const file = inp.files && inp.files.at(0); if (!file) return;
+  const file = inp.files && inp.files.at(0);
+  if (!file) return;
+  const st = document.getElementById("photoStatus");
+  if (st) st.textContent = "写真を処理中...";
   const reader = new FileReader();
   reader.onload = function(e) {
     const img = new Image();
     img.onload = function() {
-      const cvs = document.createElement("canvas"), maxW = 400, scale = Math.min(1, maxW / img.width);
-      cvs.width = img.width * scale; cvs.height = img.height * scale;
+      const cvs = document.createElement("canvas");
+      const maxW = 300;
+      const scale = Math.min(1, maxW / img.width);
+      cvs.width = Math.round(img.width * scale);
+      cvs.height = Math.round(img.height * scale);
       cvs.getContext("2d").drawImage(img, 0, 0, cvs.width, cvs.height);
-      const dataUrl = cvs.toDataURL("image/jpeg", 0.7);
+      const dataUrl = cvs.toDataURL("image/jpeg", 0.6);
       localStorage.setItem("f_photo", dataUrl);
-      document.getElementById("photoStatus").textContent = "写真を保存しました";
+      if (st) st.textContent = "写真を保存しました（伝言の保存ボタンは不要です）";
       loadMsgEditor();
     };
     img.src = e.target.result;
   };
   reader.readAsDataURL(file);
 }
+
 function clearPhoto() { localStorage.removeItem("f_photo"); document.getElementById("photoStatus").textContent = "写真を消しました"; loadMsgEditor(); }
 function addShop() {
   const inp = document.getElementById("shopInput"), v = inp.value.trim(); if (!v) return;
@@ -780,6 +787,25 @@ updateClock();
 setInterval(updateClock, 1000);
 render();
 loadWeather();
+/* ▼ 60秒間操作がない場合に「今日」へ自動リセット ▼ */
+function resetIdleTimer() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(function() {
+    if (offsetDays !== 0 || viewMode !== "day") {
+      offsetDays = 0;
+      viewMode = "day";
+      monthCursor = new Date();
+      document.getElementById("tabDay").classList.add("active");
+      document.getElementById("tabWeek").classList.remove("active");
+      document.getElementById("tabMonth").classList.remove("active");
+      render();
+    }
+  }, 60000);
+}
+["click", "touchstart", "mousemove", "keydown"].forEach(function(ev) {
+  document.addEventListener(ev, resetIdleTimer, { passive: true });
+});
+resetIdleTimer();
 
 </script>
 </body>
