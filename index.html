@@ -229,20 +229,40 @@
     background: #fef08a; color: #854d0e; border: 2px solid #facc15;
     padding: 0.25rem 0.9rem; border-radius: 999px; font-size: 1.15rem; font-weight: 900;
   }
-
-  /* 1か月カレンダーの枠が文字数で伸縮しないように完全固定 */
+  /* 1か月カレンダー：横幅を均等固定＋マス目の高さを広げ＋文字を小さく折り返して全文表示 */
   .month-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 3px;
   }
   .m-cell {
     min-width: 0;
+    min-height: 112px;
+    padding: 3px 4px;
     overflow: hidden;
   }
-  .m-trash {
-    font-size: 0.78rem; color: #b45309; font-weight: bold;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  .m-cell > div:first-child {
+    font-size: 0.95rem !important;
+    line-height: 1.1;
+    margin-bottom: 2px;
   }
+  .m-cell > div:not(:first-child),
+  .m-trash,
+  .m-todo {
+    font-size: 0.72rem !important;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    white-space: normal !important;
+    word-break: break-all;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  .m-trash {
+    color: #b45309;
+    font-weight: bold;
+  }
+
+
   /* スマホ編集画面の入力欄・ボタンのはみ出し防止 */
   @media (max-width: 900px) {
    .nav-btns button {
