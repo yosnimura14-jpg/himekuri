@@ -91,30 +91,44 @@
   .garbage-banner { background: #fef3c7; border: 2px solid #f59e0b; color: #92400e; padding: 0.6rem 1rem; border-radius: 12px; font-size: 1.35rem; font-weight: 900; }
    .msg-wrap {
     display: flex;
-    gap: 1.4rem;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.2rem;
     background: #ffffff;
     border: 2px solid #cbd5e1;
     border-radius: 16px;
-    padding: 2rem 1.6rem;
-    min-height: 170px;
+    padding: 1.6rem 1.5rem;
+    min-height: 150px;
     box-shadow: 0 3px 10px rgba(0,0,0,0.08);
   }
-  .msg-photo {
-    max-width: 190px;
-    max-height: 160px;
-    border-radius: 12px;
-    object-fit: cover;
-    border: 1px solid #cbd5e1;
-    flex-shrink: 0;
-  }
   .msg-text {
-    font-size: 2.5rem;
+    order: 1;
+    font-size: 2.3rem;
     font-weight: 900;
     color: #111827;
     line-height: 1.35;
     word-break: break-word;
   }
+  .msg-photo {
+    order: 2;
+    align-self: center;
+    max-width: 100%;
+    max-height: 240px;
+    border-radius: 12px;
+    object-fit: contain;
+    border: 1px solid #cbd5e1;
+    padding-top: 0.4rem;
+    border-top: 1px dashed #cbd5e1;
+  }
+  @media (max-width: 900px) {
+    .msg-text {
+      font-size: 1.75rem;
+    }
+    .msg-photo {
+      max-height: 200px;
+    }
+  }
+
 
  .todo-card-top { border: 2px solid #2563eb; background: #ffffff; }
   .todo-card-top .sec-title { font-size: 1.35rem; color: #1d4ed8; }
